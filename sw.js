@@ -1,8 +1,9 @@
-const VERSION='v6.4',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
+const VERSION='v6.5',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
 const code=['./','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','bible-license.txt','schema.txt','plates.css','phone.css','study.css','data.js','passages.js','plates.js','geo.js','scripture.js','sites.js','land.js','terrain.js','features.js','base.js','lanes.js','lines.js','relief.js','ground.js','evidence.js','filter.js','figures.js','country.js','atlas.js','phone.js','reader.js','search.js','keys.js','panels.js','offline.js']
-const data=['region.bin','fine.bin','references.geojson','illustrative.geojson','south.webp','land0.webp','land1.webp','land2.webp','land3.webp','land4.webp','land5.webp','ground.webp','plates.png','egypt.webp']
+const data=['region-packed.bin','fine-packed.bin','references.geojson','illustrative.geojson','south.webp','land0.webp','land1.webp','land2.webp','land3.webp','land4.webp','land5.webp','ground.webp','plates.png','egypt.webp']
 const root=new URL('./',location).pathname,known=new Set(code),at=name=>new URL(name,new URL(root,location)).href
-const isData=name=>data.includes(name)||/^relief\/[\d-]+\.webp$/.test(name)
+const before=['region.bin','fine.bin']
+const isData=name=>data.includes(name)||before.includes(name)||/^relief\/[\d-]+\.webp$/.test(name)
 const kinds={js:/javascript/,css:/css/,html:/html/,png:/image/,svg:/image/}
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),hex=b=>[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')
 
@@ -71,6 +72,8 @@ async function warm(){
    left--;if(left%10===0||!left)await tell({type:'offline',done:all.length-left-failed,total:all.length})
   }
  }))
+ let pages=await self.clients.matchAll(),now=await current(),saved=(await Promise.all(data.map(f=>box.match(at(f))))).every(Boolean)
+ if(saved&&pages.length&&pages.every(p=>opened.get(p.id)===now))for(let f of before)await box.delete(at(f))
 }
 self.addEventListener('message',e=>{
  if(e.data==='check')e.waitUntil(refresh().then(changed=>changed&&tell({type:'updated',version:VERSION})).catch(()=>{}))

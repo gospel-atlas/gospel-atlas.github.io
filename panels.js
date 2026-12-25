@@ -304,7 +304,7 @@ function tourGo(id,n,auto=false){
 function tourAim(){
  let {st,site,k}=tourStop(tourOf(tour.id),tour.at),set=st.rival!==undefined?rivalSets[st.rival]:null,it=set&&set.items[set.cur]
  cancelAnimationFrame(frame)
- if(st.view==='region')target=[0,201,fit()]
+ if(st.view==='region')target=whole()
  else if(it&&it.look&&site?.id===set.host)target=[...project(...it.look),Math.min(closest(),900)]
  else if(site)target=frameSite(siteAt(site.id),true)
  else if(k)target=center(k,spanFor(k))
@@ -584,7 +584,7 @@ function lfList(){
  $('#lList').innerHTML=Object.entries(regionNames).map(([k,t])=>{let part=list.filter(r=>r.reg===k);return part.length?'<h3>'+t+' · '+part.length+'</h3>'+part.map(r=>'<button class="entry lrow" onclick="openGuide(\''+r.id+'\',\'rec\')">'+sign(r.f.c)+r.name+'<span class=ltags>'+tag('',siteClasses[r.cls][0],'c'+r.cls)+tag('',leftNames[r.left][0]==='Unknown'?'Remains unknown':leftNames[r.left][0])+tag('',scopeNames[r.scope][0],'s'+r.scope)+'</span><span><b>Evidence</b> '+heldBy(r,1)+'</span><span><b>Drawn</b> '+drawnBy(r)+'</span></button>').join(''):''}).join('')||'<p>Nothing matches. Clear a choice.</p>'
  foldNote({...lf,cls:''});$('#lCount').textContent=list.length+' of '+siteLibrary.length+' places';$('#lClear').disabled=!Object.values(lf).some(Boolean);$('#lMap').disabled=!list.length
 }
-const libraryJson=()=>JSON.stringify({name:'The Gospel Atlas · site library',version:'6.4',window:'about 16 BC to AD 43',entries:siteLibrary.map(r=>({id:r.id,name:r.name,region:regionNames[r.reg],periodRange:r.per,eraOverlap:eraNames[r.era][0],siteClass:{E:'excavated',S:'surveyed',T:'textual-only',P:'tradition'}[r.cls],buildingPlacementBasis:basisNames[r.base][0],remainsToday:{V:'visible',B:'buried',D:'destroyed',S:'submerged',U:'unknown'}[r.left],coordConfidence:coordNames[r.co][0],latitude:r.at&&r.co!=='-'?+r.at[0]:null,longitude:r.at&&r.co!=='-'?+r.at[1]:null,certainty:surety[r.f.c][0],scope:scopeNames[r.scope][0],evidenceBadge:tierOf(r.f).name,primarySources:primFor(r.id).map(p=>p.n),links:[...(r.f.by?[r.f.by]:[]),...(r.f.u||[])].map(u=>({title:u[0],url:u[1]}))}))},null,1)
+const libraryJson=()=>JSON.stringify({name:'The Gospel Atlas · site library',version:'6.5',window:'about 16 BC to AD 43',entries:siteLibrary.map(r=>({id:r.id,name:r.name,region:regionNames[r.reg],periodRange:r.per,eraOverlap:eraNames[r.era][0],siteClass:{E:'excavated',S:'surveyed',T:'textual-only',P:'tradition'}[r.cls],buildingPlacementBasis:basisNames[r.base][0],remainsToday:{V:'visible',B:'buried',D:'destroyed',S:'submerged',U:'unknown'}[r.left],coordConfidence:coordNames[r.co][0],latitude:r.at&&r.co!=='-'?+r.at[0]:null,longitude:r.at&&r.co!=='-'?+r.at[1]:null,certainty:surety[r.f.c][0],scope:scopeNames[r.scope][0],evidenceBadge:tierOf(r.f).name,primarySources:primFor(r.id).map(p=>p.n),links:[...(r.f.by?[r.f.by]:[]),...(r.f.u||[])].map(u=>({title:u[0],url:u[1]}))}))},null,1)
 function libraryExport(b){
  if(inApp)return copyText(b,libraryJson())
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([libraryJson()],{type:'application/json'}));a.download='gospel-atlas-site-library.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)

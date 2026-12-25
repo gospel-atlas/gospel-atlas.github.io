@@ -2,12 +2,54 @@ let tilted=true,coarse,detail
 const surface=document.createElement('canvas'),brush=surface.getContext('2d',{willReadFrequently:true})
 const smallTiles=new Map(terrain.map(([,z,x,y],i)=>[x*20000+y,i*16384]))
 async function readHeights(name){
- const res=await fetch(name+'.bin')
- if(!res.ok)throw Error(name)
- const a=new Int16Array(await res.arrayBuffer())
+ const a=await packed(name).catch(()=>plainHeights(name))
  if(name==='fine')detail=a;else coarse=a
  ground.refresh(true)
  draw()
+}
+async function plainHeights(name){
+ const res=await fetch(name+'.bin')
+ if(!res.ok)throw Error(name)
+ return new Int16Array(await res.arrayBuffer())
+}
+async function packed(name){
+ const res=await fetch(name+'-packed.bin')
+ if(!res.ok)throw Error(name)
+ const b=await gunzip(new Uint8Array(await res.arrayBuffer())),n=b.length/2,w=name==='fine'?128:1152,a=new Int16Array(n)
+ for(let i=0;i<n;){let rise=0;for(let end=i+w;i<end;i++){let z=b[i]|b[i+n]<<8;rise+=z>>1^-(z&1);a[i]=(i<w?0:a[i-w])+rise}}
+ return a
+}
+async function gunzip(b){
+ if(window.DecompressionStream)try{return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}catch(e){}
+ return inflate(b)
+}
+async function inflate(b){
+ const size=(b[b.length-1]<<24|b[b.length-2]<<16|b[b.length-3]<<8|b[b.length-4])>>>0,out=new Uint8Array(size)
+ let at=10,held=0,left=0,n=0,last=0,turn=performance.now()
+ const bits=k=>{while(left<k){held|=b[at++]<<left;left+=8}let v=held&(1<<k)-1;held>>>=k;left-=k;return v}
+ const table=sizes=>{let count=new Uint16Array(16),place=new Uint16Array(16),list=new Uint16Array(sizes.length);for(let k of sizes)count[k]++;count[0]=0;for(let k=1;k<15;k++)place[k+1]=place[k]+count[k];sizes.forEach((k,j)=>{if(k)list[place[k]++]=j});return {count,list}}
+ const next=({count,list})=>{let code=0,first=0,index=0;for(let k=1;k<16;k++){if(!left){held=b[at++];left=8}code|=held&1;held>>>=1;left--;let c=count[k];if(code-c<first)return list[index+code-first];index+=c;first=first+c<<1;code<<=1}throw Error('Bad code')}
+ const spread=(step,from)=>{let base=[],more=[];for(let j=0,v=from;j<30;j++){let e=j<step*2?0:(j/step|0)-1;base.push(v);more.push(e);v+=1<<e}return [base,more]}
+ const [longs,longMore]=spread(4,3),[fars,farMore]=spread(2,1);longs[28]=258;longMore[28]=0
+ const plain=[table([...Array(288)].map((_,j)=>j<144?8:j<256?9:j<280?7:8)),table(Array(30).fill(5))]
+ while(!last){
+  last=bits(1);let kind=bits(2),codes=plain
+  if(!kind){held=left=0;let len=b[at]|b[at+1]<<8;at+=4;out.set(b.subarray(at,at+len),n);at+=len;n+=len;continue}
+  if(kind===2){
+   let many=bits(5)+257,wide=bits(5)+1,short=bits(4)+4,sizes=Array(19).fill(0),all=[]
+   for(let j of [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15].slice(0,short))sizes[j]=bits(3)
+   let key=table(sizes)
+   while(all.length<many+wide){let s=next(key);if(s<16)all.push(s);else{let v=s===16?all[all.length-1]:0,k=s===16?bits(2)+3:s===17?bits(3)+3:bits(7)+11;while(k--)all.push(v)}}
+   codes=[table(all.slice(0,many)),table(all.slice(many))]
+  }
+  for(let s,tick=0;(s=next(codes[0]))!==256;){
+   if(s<256)out[n++]=s
+   else{let len=longs[s-257]+bits(longMore[s-257]),f=next(codes[1]),back=fars[f]+bits(farMore[f]);while(len--){out[n]=out[n-back];n++}}
+   if(!(++tick&4095)&&performance.now()-turn>12){await new Promise(r=>setTimeout(r));turn=performance.now()}
+  }
+ }
+ if(n!==size)throw Error('Short file')
+ return out
 }
 function interp(a,i,w,x,y){
  return (a[i]*(1-x)+a[i+1]*x)*(1-y)+(a[i+w]*(1-x)+a[i+w+1]*x)*y

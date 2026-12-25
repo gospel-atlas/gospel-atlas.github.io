@@ -33,24 +33,49 @@ land.unshift(['south.webp',9,302,203,9,11]);let layers=land.map(([f,z,x,y,w,h])=
 let pad=[0,0,0,0]
 const roomX=()=>W-pad[1]-pad[3],roomY=()=>H-pad[0]-pad[2],middle=()=>[pad[3]+roomX()/2,pad[0]+roomY()/2]
 function fit(){return Math.min(roomX()/225,roomY()/500)}
-function floor(){return compact.matches?Math.min(W/225,H/500)*.6:fit()*.85}
+const lean3D=()=>coarse?(ground.ready()?lean:tilted?.56:0):0
+function edges(){let [l,t,w,h]=extent();return [l+2,t+2,l+w-2,t+h-2]}
+function floor(){let [l,t,r,b]=edges(),k=lean3D();return Math.max(W/(r-l),H/((b-t)*Math.sqrt(1-k*k)-4*k))*1.0005}
+function confine([x,y,s]){
+ s=Math.max(floor(),s)
+ let [l,t,r,b]=edges(),k=lean3D(),cos=Math.sqrt(1-k*k),half=W/2/s,up=H/2/s
+ x=Math.max(l+half,Math.min(r-half,x))
+ if(!k)return [x,Math.max(t+up,Math.min(b-up,y)),s]
+ k/=1000;let low=1e9,high=-1e9
+ for(let n=-6;n<7;n++){let a=x+half*n/6;low=Math.min(low,elev(a,t));high=Math.max(high,elev(a,b))}
+ low=t+(up-low*k)/cos;high=b-(up+high*k)/cos
+ for(let n=0;n<12;n++){let lift=elev(x,y)*k/cos;if(y-lift<low-1e-6)y=low+lift;else if(y-lift>high+1e-6)y=high+lift;else break}
+ return [x,y,s]
+}
+function whole(){let s=Math.max(fit(),floor()),k=lean3D();return [0,Math.min(201,roomY()/2/s/Math.sqrt(1-k*k)-35),s]}
+function inOpen(P,at){
+ let kept=[cam,datum],a,b;cam=at;datum=slope?elev(at[0],at[1]):0;[a,b]=viewPoint(P);[cam,datum]=kept
+ return a>pad[3]+12&&a<W-pad[1]-12&&b>pad[0]+12&&b<H-pad[2]-12
+}
 function center(k,span){return [...pt(k),Math.min(roomX(),roomY())/span]}
 function focusMap(mode){
 selected=null;$('#view').value=mode
 let k=events[i][1],[x,y]=spot(i),[a,b]=route[0]||[x,y]
-target=mode=='Region'?[0,201,fit()]:mode=='Jerusalem'?center('Jerusalem',3.35):mode=='Galilee'?center('Galilee',39):mode=='Bethlehem'?center('Bethlehem',6):[(x+a)/2,(y+b)/2,Math.min(roomX()/(Math.abs(x-a)*1.22+5),roomY()/(Math.abs(y-b)*1.28+5))]
+target=mode=='Region'?whole():mode=='Jerusalem'?center('Jerusalem',3.35):mode=='Galilee'?center('Galilee',39):mode=='Bethlehem'?center('Bethlehem',6):[(x+a)/2,(y+b)/2,Math.min(roomX()/(Math.abs(x-a)*1.22+5),roomY()/(Math.abs(y-b)*1.28+5))]
 if(mode=='Follow journey'&&events[i].site)target=frameSite(siteAt(events[i].site))
 else if(mode=='Follow journey'&&!dist)target=center(k,cityKeys.includes(k)?3.2:21)
 animate()}
 function flyCity(k){selected=null;$('#view').value='Site';if(tapped)return showPoint(pt(k));target=center(k,spanFor(k));animate()}
-function animate(){gliding=0;target[2]=Math.min(target[2],closest());if(compact.matches)target=solve(target,middle(),target[2]);cancelAnimationFrame(frame);let start=cam.slice(),end=target.slice(),time=performance.now(),gap=len(start,end),mid=Math.min(start[2],end[2],Math.min(W,H)*1.4/Math.max(.001,gap))
+function animate(){gliding=0;target[2]=Math.min(target[2],closest())
+if(compact.matches){
+ let P=target,s=P[2],m=middle(),pin=selected?.centre||pt(chosen||events[i][1])
+ if(!pin||!inOpen(pin,aimAt(P,m,s)))pin=P
+ target=solve(P,m,s)
+ for(let z=s;z<Math.min(closest(),s*8)&&!inOpen(pin,target);z*=1.08)for(let Q of [P,pin]){let at=solve(Q,m,z);if(inOpen(pin,at)){target=at;break}}
+}else target=confine(target)
+cancelAnimationFrame(frame);let start=cam.slice(),end=target.slice(),time=performance.now(),gap=len(start,end),mid=Math.max(floor(),Math.min(start[2],end[2],Math.min(W,H)*1.4/Math.max(.001,gap)))
 function step(t){let u=Math.min(1,Math.max(0,t-time)/650);u=u*u*(3-2*u);let s=Math.exp((1-u)*Math.log(start[2])+u*Math.log(end[2]));s=1/(1/s+4*u*(1-u)*Math.max(0,1/mid-1/s));cam=[start[0]+(end[0]-start[0])*u,start[1]+(end[1]-start[1])*u,s];aim=u<1?{goal:end,until:performance.now()+160}:null;stir();draw();if(u<1)frame=requestAnimationFrame(step)}frame=requestAnimationFrame(step)}
 function spanFor(k){return ({Jerusalem:1.78,Temple:.72,Market:.175,Capernaum:.44,Nazareth:.46,Magdala:.59,Galilee:8,Bethesda:.2,Siloam:.21,Caesarea:1.32,Tyre:.97,Sidon:.96,Tiberias:1.15,Qumran:.27,Fields:.24,Gethsemane:.2,Jordan:1.9,Well:1.1,Samaria:1,Jericho:1.5})[k]||.65}
 function zoom(z,x,y){
 if(x===undefined&&(compact.matches||ground.ready())){let p=middle(),from=gliding||cam[2];return glide(p,p,from*z)}
 x??=W/2;y??=H/2
 cancelAnimationFrame(frame);let s=Math.max(floor(),Math.min(closest(),cam[2]*z)),a=cam[0]+(x-W/2)*(1/cam[2]-1/s),b=cam[1]+(y-H/2)/cosine*(1/cam[2]-1/s)
-cam=target=[a,b,s];stir();draw()}
+cam=target=confine([a,b,s]);stir();draw()}
 function label(t,x,y,font='bold 14px Arial',color='#fff9e9'){c.font=font;c.textAlign='center';c.strokeStyle='#142318bb';c.lineWidth=3;c.lineJoin='round';c.strokeText(t,x,y);c.fillStyle=color;c.fillText(t,x,y)}
 function path(xy,arr,color,width,dashes=[]){c.beginPath();for(let p of arr)c.lineTo(...xy(p));c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dashes);c.stroke();c.setLineDash([])}
 function paintLand(xy,s){
@@ -68,7 +93,7 @@ groundPass(xy,s);country(xy,s);streetPlan(xy,s)
 }
 function draw(){
 if(!W||!H)return
-cam[2]=Math.min(closest(),cam[2])
+cam=confine([cam[0],cam[1],Math.min(closest(),cam[2])])
 let [X,Y,s]=cam,xy=([x,y])=>[(x-X)*s+W/2,(y-Y)*s+H/2],cur=chosen||(quietStep||events[i].site?null:events[i][1])
 hits=[]
 if(ground.ready()&&ground.frame())c.clearRect(0,0,W,H)
@@ -84,7 +109,7 @@ drape(part)}
 xy=viewPoint
 $('#tilt').textContent=slope||compact.matches?'3D':'2D'
 $('#tilt').title=slope?'Switch to overhead map':'Tilt terrain'
-$('#near').disabled=s>=closest()-.01
+$('#near').disabled=s>=closest()-.01;$('[aria-label="Zoom out"]').disabled=s<=floor()*1.001
 $('#wide').textContent=(W/s).toFixed(W/s<10?1:0)+' km across'
 if(s<12){for(let [t,a,b] of [['N E G E V',30.65,34.78],['G A L I L E E',32.99,35.26],['S A M A R I A',32.35,35.18],['J U D A E A',31.55,34.87],['P E R A E A',31.97,35.79],['Mediterranean Sea',32.6,34.23],['Dead Sea',31.41,35.61]])label(t,...xy(project(a,b)),'italic 16px Georgia','#f5eacc')}
 buildWorld(xy,s)
@@ -120,16 +145,16 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)')
 function queuePaint(){stir();if(!paintID)paintID=requestAnimationFrame(()=>{paintID=0;draw()})}
 function grab(a,b,scale){
  let s=Math.min(closest(),Math.max(floor(),scale))
- cam=target=[cam[0]+(a[0]-W/2)/cam[2]-(b[0]-W/2)/s,cam[1]+((a[1]-H/2)/cam[2]-(b[1]-H/2)/s)/cosine,s]
+ cam=target=confine([cam[0]+(a[0]-W/2)/cam[2]-(b[0]-W/2)/s,cam[1]+((a[1]-H/2)/cam[2]-(b[1]-H/2)/s)/cosine,s])
  queuePaint()
 }
-function solve(P,[a,b],s){
+function solve(P,point,s){return confine(aimAt(P,point,s))}
+function aimAt(P,[a,b],s){
  let kept=cam,x=P[0]-(a-W/2)/s,y=P[1]-(b-H/2)/s/cosine
  cam=[x,y,s]
  if(slope){let h=elev(P[0],P[1]);for(let n=0;n<10;n++)y=P[1]-((b-H/2)/s+(h-elev(x,y))*slope/1000)/cosine}
  cam=kept
- let [l,t,w,h]=extent(),edge=90
- return [Math.max(l+edge,Math.min(l+w-edge,x)),Math.max(t+edge,Math.min(t+h-edge,y)),s]
+ return [x,y,s]
 }
 function hold(P,point,scale){
  cam=target=solve(P,point,Math.min(closest(),Math.max(floor(),scale)))

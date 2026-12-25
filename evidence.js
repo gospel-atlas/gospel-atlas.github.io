@@ -135,7 +135,7 @@ const whereOf=n=>{let s=events[n].site&&siteAt(events[n].site).site;return s?s.s
 function frameSite(o,step=!selected){
  if(o.site.far&&o.site.fig!=='egypt')return cam.slice()
  let v=(step||o.site.far||o.site.id==='egypt')&&(o.site.far?siteAt('egypt').site:o.site).view
- if(o.site.fig==='egypt'&&o.site.id!=='return'){v=siteAt('egypt').site.view;let s=Math.min(roomX(),roomY())/v[2],[x,y]=project(v[0],v[1]);return [Math.max(x,project(31,32.36)[0]+W/2/s),y,s]}
+ if(o.site.fig==='egypt'&&o.site.id!=='return'){v=siteAt('egypt').site.view;let s=Math.min(roomX(),roomY())/v[2],[x,y]=project(v[0],v[1]);return [x,y,s]}
  if(v)return [...project(v[0],v[1]),Math.min(roomX(),roomY())/v[2]]
  let half=(o.box[2]-o.box[0])/2;return [...o.centre,Math.min(closest(),Math.min(roomX(),roomY())/(half*3.3))]
 }
