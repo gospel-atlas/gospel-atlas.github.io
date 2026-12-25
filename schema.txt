@@ -1,0 +1,70 @@
+GOSPEL ATLAS  /  SPATIAL DATA
+
+references.geojson holds 20 named features. These include archaeological site
+boundaries, pools and precincts as well as buildings. The categories are
+not interchangeable. A site polygon is not the outline of one building.
+illustrative.geojson holds examples of settlement density only. No object in
+that file has a known counterpart. Keep these layers separate.
+
+Each GeoJSON Feature.id is the permanent key. Keys that start with SIM- mark
+illustrative features.
+
+CRS and origin
+Polygon coordinates are [longitude, latitude] in WGS84 decimal degrees.
+anchor_lon and anchor_lat give the model pivot, at the polygon centroid.
+For local metric coordinates use an east / north / up frame at the anchor
+or transform to UTM 36N (EPSG 32636) and subtract the projected anchor.
+For a Y-up glTF file, use X east, Y up, Z south. Place the base at Y = 0.
+terrain_m comes from modern Mapzen terrain. It is not an ancient floor or
+an ellipsoid height. Drape against your terrain after aligning vertical datums.
+area_m2 is polygon area. axis_true_deg is the long axis of a minimum bounding
+box modulo 180 degrees. It is an orientation aid, not a facade bearing.
+height_est_m is a modeling assumption. Null means unassigned.
+asset_uri and asset_yaw_deg have no values yet. Yaw is clockwise from true
+north. No 3D model files are included.
+
+Provenance
+mapped = current mapped perimeter or ruin, not a survey of its first-century phase.
+estimated = named feature represented by an inferred envelope around an
+approximate site or district. Dimensions and orientation are illustrative.
+synthetic = hypothetical example, no historical identity.
+source is historical context. geometry_source identifies the present-day
+reference area, address or boundary used. limitations records qualifications.
+The period field indicates context only. Dates of surviving fabric vary.
+
+Geometry adapted from © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+These database exports are provided under ODbL 1.0.
+Elevation from Mapzen Terrain Tiles https://registry.opendata.aws/terrain-tiles/
+Place seeds adapted from OpenBible.info https://www.openbible.info/geo/
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Points from Pleiades https://pleiades.stoa.org/
+Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+Some points from Wikidata https://www.wikidata.org/ (CC0)
+
+Gospel sites
+Markers, candidate areas and callouts for Gospel sites are not in either GeoJSON
+file. Each has a certainty class. A record without a coordinate has none because
+nobody knows one. Fields, groves, flocks and the like are drawn from a fixed seed.
+They are never data and have no keys.
+
+Evidence labels
+A contemporary artifact, X contemporary text, M earlier manuscript, L later
+ancient testimony, P pilgrimage tradition, D disputed provenance. Where none of
+the six is true a plain tag is used: G Gospel text only, K known geography,
+S modern proposal, N modern study. A candidate without a published point has no pin.
+
+Site library
+The Site library window saves its 185 places as JSON. Its fields are periodRange,
+siteClass (excavated, surveyed, textual only, tradition), buildingPlacementBasis
+(mapped remains, footprint estimate, artistic reconstruction, nothing drawn),
+remainsToday (visible, mostly buried, destroyed, partly under water, unknown),
+coordConfidence (exact structure, site center, candidate, regional, none),
+primarySources and evidenceBadge. The overlap column compares each place with
+about 16 BC to AD 43.
+
+Then and Now
+The plans are in meters east and north of a local point. A shape is marked as a
+mapped outline, a published size, placed by description, or proposed. The mapped
+outlines are the footprints of references.geojson.
