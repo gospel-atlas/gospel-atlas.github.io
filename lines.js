@@ -37,22 +37,23 @@ const roadData={itinere:false,drawn:'Lines drawn for this atlas',matched:'Ancien
 function unproject(x,y){return [Math.atan(Math.sinh(2*Math.PI*(.5-oy-y/U)))/rad,x*360/U+35]}
 function groundKm(p,q){return len(p,q)*Math.cos(unproject(0,(p[1]+q[1])/2)[0]*rad)/Math.cos(32*rad)}
 function heightAt(x,y){
- if(!coarse)return null
+ if(free())return look(steps[17],x/U+ox,y/U+oy)??null
+ if(!wide)return null
  let a=((x/U+ox)*512-302)*128,b=((y/U+oy)*512-203)*128
  if(a<0||b<0||a>=1151||b>=1407)return null
- return interp(coarse,(b|0)*1152+(a|0),1152,a%1,b%1)
+ return interp(wide,(b|0)*1152+(a|0),1152,a%1,b%1)
 }
 function tripFacts(line){
- let pts=[],km=0,wet=0
+ let pts=[],km=0,wet=0,way=[]
  for(let n=1;n<line.length;n++){
   let a=line[n-1],b=line[n],d=groundKm(a,b),parts=Math.max(1,Math.ceil(d/.25)),at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
-  for(let j=n===1?0:1;j<=parts;j++){let p=at(j/parts);pts.push([km+d*j/parts,heightAt(p[0],p[1])])}
+  for(let j=n===1?0:1;j<=parts;j++){let p=at(j/parts);way.push(p);pts.push([km+d*j/parts,heightAt(p[0],p[1])])}
   for(let j=0;j<parts;j++)if(inLake(...at((j+.5)/parts)))wet+=d/parts
   km+=d
  }
  let prof=pts.filter(p=>p[1]!==null),up=0,down=0,hs=prof.map(p=>p[1])
  for(let n=1;n<hs.length;n++){let dh=hs[n]-hs[n-1];if(dh>0)up+=dh;else down-=dh}
- return {km,wet,up,down,lo:Math.min(...hs),hi:Math.max(...hs),from:hs[0],to:hs[hs.length-1],prof,known:prof.length>1&&prof.length===pts.length}
+ return {km,wet,up,down,lo:Math.min(...hs),hi:Math.max(...hs),from:hs[0],to:hs[hs.length-1],prof,known:prof.length>1&&prof.length===pts.length,late:free()?lateOn(way):[]}
 }
 function alongRoad(A,B){
  let best=null,close=(line,P)=>{let n=0,d=1e9;line.forEach((p,j)=>{let v=len(p,P);if(v<d){d=v;n=j}});return {n,d}}

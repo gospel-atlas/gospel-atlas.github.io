@@ -1,9 +1,10 @@
-const VERSION='v6.5',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
+const VERSION='v6.6',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
 const code=['./','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','bible-license.txt','schema.txt','plates.css','phone.css','study.css','data.js','passages.js','plates.js','geo.js','scripture.js','sites.js','land.js','terrain.js','features.js','base.js','lanes.js','lines.js','relief.js','ground.js','evidence.js','filter.js','figures.js','country.js','atlas.js','phone.js','reader.js','search.js','keys.js','panels.js','offline.js']
-const data=['region-packed.bin','fine-packed.bin','references.geojson','illustrative.geojson','south.webp','land0.webp','land1.webp','land2.webp','land3.webp','land4.webp','land5.webp','ground.webp','plates.png','egypt.webp']
+const data=['heights/base.bin','land.webp','references.geojson','illustrative.geojson','ground.webp','plates.png','egypt.webp']
 const root=new URL('./',location).pathname,known=new Set(code),at=name=>new URL(name,new URL(root,location)).href
-const before=['region.bin','fine.bin']
-const isData=name=>data.includes(name)||before.includes(name)||/^relief\/[\d-]+\.webp$/.test(name)
+const before=['region.bin','fine.bin','region-packed.bin','fine-packed.bin','south.webp','land0.webp','land1.webp','land2.webp','land3.webp','land4.webp','land5.webp']
+const isOld=name=>before.includes(name)||/^relief\/[\d-]+\.webp$/.test(name)
+const isData=name=>data.includes(name)||/^heights\/\d+-\d+-\d+\.bin$/.test(name)||isOld(name)
 const kinds={js:/javascript/,css:/css/,html:/html/,png:/image/,svg:/image/}
 const pause=ms=>new Promise(r=>setTimeout(r,ms)),hex=b=>[...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,'0')).join('')
 
@@ -62,9 +63,10 @@ self.addEventListener('fetch',e=>{
 })
 
 let warming=null
-async function warm(){
- let id=await current(),list=await (await caches.match(at('terrain.js'),{cacheName:CODE+id})).text()
- let all=[...data,...list.match(/relief\/[\d-]+\.webp/g)],box=await caches.open(DATA),have=new Set((await box.keys()).map(r=>r.url)),todo=all.filter(f=>!have.has(at(f))),left=todo.length,failed=0
+async function warm(flat){
+ let id=await current(),list=await (await caches.match(at(flat?'terrain.js':'land.js'),{cacheName:CODE+id})).text()
+ let more=flat?[...before.slice(2),...list.match(/relief\/[\d-]+\.webp/g)]:list.match(/\b\d\d-\d+-\d+\b/g).map(n=>'heights/'+n+'.bin')
+ let all=[...data,...more],box=await caches.open(DATA),have=new Set((await box.keys()).map(r=>r.url)),todo=all.filter(f=>!have.has(at(f))),left=todo.length,failed=0
  await tell({type:'offline',done:all.length-left,total:all.length})
  await Promise.all([0,1,2,3].map(async()=>{
   for(let f;f=todo.shift();){
@@ -72,10 +74,10 @@ async function warm(){
    left--;if(left%10===0||!left)await tell({type:'offline',done:all.length-left-failed,total:all.length})
   }
  }))
- let pages=await self.clients.matchAll(),now=await current(),saved=(await Promise.all(data.map(f=>box.match(at(f))))).every(Boolean)
- if(saved&&pages.length&&pages.every(p=>opened.get(p.id)===now))for(let f of before)await box.delete(at(f))
+ let pages=await self.clients.matchAll(),now=await current(),saved=!flat&&!failed
+ if(saved&&pages.length&&pages.every(p=>opened.get(p.id)===now))for(let r of await box.keys())if(isOld(r.url.slice(at('./').length)))await box.delete(r)
 }
 self.addEventListener('message',e=>{
  if(e.data==='check')e.waitUntil(refresh().then(changed=>changed&&tell({type:'updated',version:VERSION})).catch(()=>{}))
- if(e.data==='warm')e.waitUntil(warming||(warming=warm().catch(()=>{}).finally(()=>{warming=null})))
+ if(e.data==='warm'||e.data==='warm flat')e.waitUntil(warming||(warming=warm(e.data!=='warm').catch(()=>{}).finally(()=>{warming=null})))
 })

@@ -15,6 +15,8 @@ Every place carries a label for its certainty, and links to its sources. Homes, 
 
 ## Using it
 
+Drag to move and pinch or scroll to zoom. To see the hills from another side, turn the map with a twist of two fingers, or by dragging with the right mouse button. Two fingers up or down tilt it. The compass brings north back to the top.
+
 It runs in a web browser on a computer, tablet or phone. After the first visit it also opens without a connection.
 
 To run a copy on your own computer, start any web server in this folder, for example `python3 -m http.server`, and open the address it prints.

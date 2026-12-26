@@ -343,3 +343,8 @@ header strong,header nav button{white-space:nowrap}
 @media(min-width:901px) and (max-width:1340px){#seek kbd{display:none}#seek{padding:8px 13px}header{padding:0 2%}nav{gap:2px}header nav button{padding:10px 9px}}
 @media(min-width:901px) and (max-width:1100px){header{gap:9px}header nav button{padding:10px 6px;font-size:12px}header strong{font-size:22px}nav{gap:1px}}
 @media(min-width:901px) and (max-width:1010px){#brand{display:none}header strong{font-size:19px}#seek{padding:8px 11px;gap:6px}header nav button{padding:10px 5px}}
+
+#north[hidden]{display:none!important}
+.float #north{display:grid;place-items:center;height:37px;padding:0}
+#north svg{width:23px;height:23px;transition:none}#north .n{fill:#b3391f}#north .s{fill:#8d9389}
+@media(max-width:900px),(pointer:coarse) and (max-height:550px){#map .float #north{order:-3;height:44px;margin-bottom:9px}}

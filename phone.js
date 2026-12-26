@@ -126,7 +126,7 @@ function mapOptions(){
  +flip('lland','Landscape and roads','Illustrative fields, terraces, groves, flocks and paths',showLand,"toggleLayer('land')")
  +flip('lwonder','Wonders only','Show only places with a Gospel wonder',only,"$('#wonder').click()")
  +flip('lhomes','Inferred homes','Illustrative buildings with no historical match',showInfill,'toggleContext().then(layerState)')
- +'<h3>Key</h3><p class=sub><span style="color:#135450">●</span> Mapped site　<span style="color:#93451e">◆</span> Estimated plan　<span style="color:#d9a02c">●</span> Gospel wonder</p><p class="sub legendlist">'+Object.keys(surety).map(c=>sign(c)+surety[c][0]).join('<br>')+'</p><p class=sub>Showing '+$('#wide').textContent+'</p><h3>Moving around</h3><p class=sub>Drag to move and pinch to zoom. Double-tap to zoom in, tap with two fingers to zoom out, or double-tap and slide for one-handed zoom. Tap empty map, or the crossed eye, to hide the controls.</p>')
+ +'<h3>Key</h3><p class=sub><span style="color:#135450">●</span> Mapped site　<span style="color:#93451e">◆</span> Estimated plan　<span style="color:#d9a02c">●</span> Gospel wonder</p><p class="sub legendlist">'+Object.keys(surety).map(c=>sign(c)+surety[c][0]).join('<br>')+'</p><p class=sub>Showing '+$('#wide').textContent+'</p><h3>Moving around</h3><p class=sub>Drag to move and pinch to zoom. Twist two fingers to turn the map, and slide them up or down together to tilt it. The compass brings north back to the top. Double-tap to zoom in, tap with two fingers to zoom out, or double-tap and slide for one-handed zoom. Tap empty map, or the crossed eye, to hide the controls.</p>')
 }
 function layerState(){
  for(let [id,on] of [['l3d',tilted],['lwonder',only],['lhomes',showInfill]])document.getElementById(id)?.setAttribute('aria-checked',on)
@@ -176,9 +176,11 @@ function layout(first){
  arrange();if(!compact.matches)dlg.close()
  ui.set(compact.matches&&!first?(ui.state==='bare'?'peek':ui.state):'peek')
 }
-compact.onchange=()=>{layout();tilted=!compact.matches;lean=tilted?.56:0;$('#tilt').setAttribute('aria-pressed',tilted);resize()}
+compact.onchange=()=>{layout();resize()}
 side.onchange=()=>layout()
 new ResizeObserver(()=>{if(compact.matches&&!pull)ui.set(ui.state)}).observe($('#map'))
 layout(true)
-if(compact.matches){tilted=false;lean=0;$('#tilt').setAttribute('aria-pressed',false);resize();cam=target=solve(pt('Jerusalem'),middle(),center('Jerusalem',1.78)[2]);draw()}else{lean=.56;draw()}
+if(!free()&&compact.matches){tilted=false;$('#tilt').setAttribute('aria-pressed',false)}
+if(compact.matches){resize();cam=target=solve(pt('Jerusalem'),middle(),center('Jerusalem',1.78)[2])}
+draw()
 for(let type of ['pointerdown','keydown'])addEventListener(type,()=>{ui.live=true},{capture:true,once:true})

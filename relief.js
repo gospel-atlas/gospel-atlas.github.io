@@ -1,21 +1,11 @@
 let tilted=true,coarse,detail
-const surface=document.createElement('canvas'),brush=surface.getContext('2d',{willReadFrequently:true})
-const smallTiles=new Map(terrain.map(([,z,x,y],i)=>[x*20000+y,i*16384]))
-async function readHeights(name){
- const a=await packed(name).catch(()=>plainHeights(name))
- if(name==='fine')detail=a;else coarse=a
- ground.refresh(true)
- draw()
-}
-async function plainHeights(name){
- const res=await fetch(name+'.bin')
- if(!res.ok)throw Error(name)
- return new Int16Array(await res.arrayBuffer())
-}
-async function packed(name){
- const res=await fetch(name+'-packed.bin')
- if(!res.ok)throw Error(name)
- const b=await gunzip(new Uint8Array(await res.arrayBuffer())),n=b.length/2,w=name==='fine'?128:1152,a=new Int16Array(n)
+const steps={}
+for(let e in squares){let [x,y,w,h,runs]=squares[e],has=new Uint8Array(w*h),n=0,on=0;for(let r of runs){has.fill(on,n,n+r);n+=r;on^=1}steps[e]={e:+e,x,y,w,h,has,full:[],half:[]}}
+let overview=null,hollows=null
+async function packed(file,w){
+ const res=await fetch(file)
+ if(!res.ok)throw Error(file)
+ const b=await gunzip(new Uint8Array(await res.arrayBuffer())),n=b.length/2,a=new Int16Array(n)
  for(let i=0;i<n;){let rise=0;for(let end=i+w;i<end;i++){let z=b[i]|b[i+n]<<8;rise+=z>>1^-(z&1);a[i]=(i<w?0:a[i-w])+rise}}
  return a
 }
@@ -51,15 +41,149 @@ async function inflate(b){
  if(n!==size)throw Error('Short file')
  return out
 }
+async function readOverview(){
+ let a=await packed('heights/base.bin',576).catch(()=>packed('heights/base.bin',576))
+ let w=576,h=704,soft=Float32Array.from(a),line=new Float32Array(704)
+ for(let pass=0;pass<2;pass++){
+  for(let y=0;y<h;y++){let o=y*w;line.set(soft.subarray(o,o+w));for(let x=0;x<w;x++){let s=0;for(let k=-3;k<4;k++)s+=line[Math.max(0,Math.min(w-1,x+k))];soft[o+x]=s/7}}
+  for(let x=0;x<w;x++){for(let y=0;y<h;y++)line[y]=soft[y*w+x];for(let y=0;y<h;y++){let s=0;for(let k=-3;k<4;k++)s+=line[Math.max(0,Math.min(h-1,y+k))];soft[y*w+x]=s/7}}
+ }
+ for(let n=0;n<soft.length;n++)soft[n]=Math.tanh((a[n]-soft[n])/170)
+ hollows=soft;overview=coarse=a;ground.raise(null)
+}
+const haul={list:[],busy:new Set(),failed:new Map(),count:0}
+function fetchSquares(list){haul.list=list;pump()}
+function pump(){
+ while(haul.busy.size<6&&haul.list.length){
+  let [e,n]=haul.list.shift(),t=steps[e],key=e+':'+n;if(t.full[n]||haul.busy.has(key)||(haul.failed.get(key)||0)>performance.now())continue
+  haul.busy.add(key)
+  square(t,n).then(()=>{haul.busy.delete(key);thinOut();ground.raise(t,n)},()=>{haul.failed.set(key,performance.now()+8000);haul.busy.delete(key);setTimeout(()=>ground.wake(),8100)}).then(pump)
+ }
+}
+async function square(t,n){
+ let a=await packed('heights/'+t.e+'-'+(t.x+n%t.w)+'-'+(t.y+(n/t.w|0))+'.bin',512);if(t.full[n])return
+ t.full[n]=a;haul.count++
+ if(t.e!==20){let q=t.half[n]=new Float32Array(65536);for(let y=0,k=0;y<512;y+=2)for(let x=0;x<512;x+=2,k++){let p=y*512+x;q[k]=(a[p]+a[p+1]+a[p+512]+a[p+513])/4}}
+}
+function lateOn(line){
+ let t=steps[17],late=new Set()
+ for(let [x,y] of line){let X=Math.floor((x/U+ox)*256)-t.x,Y=Math.floor((y/U+oy)*256)-t.y,n=Y*t.w+X;if(X>=0&&Y>=0&&X<t.w&&Y<t.h&&t.has[n]&&!t.full[n])late.add(n)}
+ return [...late]
+}
+const bring=(late,then)=>Promise.all(late.map(n=>square(steps[17],n).then(()=>ground.raise(steps[17],n)))).then(then,()=>{})
+function thinOut(){
+ let most=compact.matches?64:170;if(haul.count<=most)return
+ let all=[];for(let e of [19,20]){let t=steps[e],k=U/2**(e-9);t.full.forEach((a,n)=>{if(a)all.push([t,n,Math.hypot((t.x+n%t.w+.5)*k-U*ox-cam[0],(t.y+(n/t.w|0)+.5)*k-U*oy-cam[1])/k])})}
+ all.sort((a,b)=>b[2]-a[2]);for(let [t,n] of all.slice(0,8)){delete t.full[n];delete t.half[n];haul.count--}
+}
+function look(t,u,v){
+ let m=2**t.e,a=u*m-.5,b=v*m-.5,i=Math.floor(a),j=Math.floor(b),X=(i>>9)-t.x,Y=(j>>9)-t.y
+ if(X<0||Y<0||X>=t.w||Y>=t.h)return
+ let n=Y*t.w+X,q=t.full[n];if(!q)return t.has[n]?undefined:0
+ let x=i&511,y=j&511,p=y*512+x;a-=i;b-=j
+ if(x<511&&y<511)return (q[p]*(1-a)+q[p+1]*a)*(1-b)+(q[p+512]*(1-a)+q[p+513]*a)*b
+ let g=(i,j)=>{let X=(i>>9)-t.x,Y=(j>>9)-t.y,r=X<t.w&&Y<t.h?t.full[Y*t.w+X]:null;return r?r[(j&511)*512+(i&511)]:q[p]}
+ return (q[p]*(1-a)+g(i+1,j)*a)*(1-b)+(g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b
+}
+function lookWide(a,u,v){
+ let x=Math.max(0,Math.min(574.999,u*32768-19328.5)),y=Math.max(0,Math.min(702.999,v*32768-12992.5)),i=x|0,j=y|0,p=j*576+i;x-=i;y-=j
+ return (a[p]*(1-x)+a[p+1]*x)*(1-y)+(a[p+576]*(1-x)+a[p+577]*x)*y
+}
+const free=()=>ground.ready()
+function elev(x,y){
+ if(!free())return plainElev(x,y)
+ if(!overview)return 0
+ let u=x/U+ox,v=y/U+oy
+ return look(steps[20],u,v)??look(steps[19],u,v)??look(steps[17],u,v)??lookWide(overview,u,v)
+}
+function heightsOf(e,i0,j0,w,h,lack){
+ let out=new Float32Array(w*h),m=2**e
+ let rough=(i,j)=>{let u=(i+.5)/m,v=(j+.5)/m;return (e>19?look(steps[19],u,v):undefined)??(e>17?look(steps[17],u,v):undefined)??lookWide(overview,u,v)}
+ if(e<16){for(let j=0;j<h;j++)for(let i=0;i<w;i++)out[j*w+i]=lookWide(overview,(i0+i+.5)/m,(j0+j+.5)/m);return out}
+ let p=e===18?19:e===16?17:e,t=steps[p],store=p===e?t.full:t.half,k=p===e?9:8,side=1<<k
+ for(let Y=j0>>k;Y<<k<j0+h;Y++)for(let X=i0>>k;X<<k<i0+w;X++){
+  let l=Math.max(i0,X<<k),r=Math.min(i0+w,X+1<<k),a=Math.max(j0,Y<<k),b=Math.min(j0+h,Y+1<<k),inside=X>=t.x&&Y>=t.y&&X<t.x+t.w&&Y<t.y+t.h,n=(Y-t.y)*t.w+X-t.x,q=inside?store[n]:null
+  if(q)for(let j=a;j<b;j++){let from=(j-(Y<<k))*side+l-(X<<k);out.set(q.subarray(from,from+r-l),(j-j0)*w+l-i0)}
+  else if(!inside||t.has[n]){if(inside)lack.push([p,n]);for(let j=a;j<b;j++)for(let i=l;i<r;i++)out[(j-j0)*w+i-i0]=rough(i,j)}
+ }
+ return out
+}
+
+let slope=0,cosine=1,datum=0,turn=0,tco=1,tsi=0,eye=1,lens=1,tall=0,stand=0
+const steepest=1.26,easy=.94
+const growth=s=>1.15+1.35*sat(1-Math.log(s/2)/Math.log(300))
+function level(x,y,s){let r=Math.min(40,.3*W/s),d=r*.7,v=elev(x,y)*2;for(let [a,b] of [[r,0],[-r,0],[0,r],[0,-r],[d,d],[-d,d],[d,-d],[-d,-d]])v+=elev(x+a,y+b);return v/10}
+function tiltAt([x,y,s],want=lean){
+ if(want<.004||!overview)return 0
+ let [l,t,r,b]=edges(),E=lens/s,grow=growth(s),low=level(x,y,s);l+=.4;t+=.4;r-=.4;b-=.4
+ let fits=p=>{
+  let sn=Math.sin(p),co=Math.cos(p),ex=x-E*sn*tsi,ey=y+E*sn*tco
+  if(p>.5&&(elev(ex,ey)-low)*grow>E*(co*1000-45))return false
+  for(let Y of [H/2/lens,-H/2/lens]){
+   for(let side of [-1,-.5,0,.5,1])for(let n=0,k=0,deep=0;n<3;n++){
+    let fall=co-Y*sn;k=fall>1e-4?Math.min(7,(co+deep/E)/fall):7
+    let g=E*(k*(sn+Y*co)-sn),q=side*E*k*W/2/lens,X=x+q*tco+g*tsi,Z=y+q*tsi-g*tco;if(X<l||X>r||Z<t||Z>b)return false
+    deep=Math.max(deep,(low-elev(X,Z))*grow/1000);if(!deep)break
+   }
+  }
+  return true
+ }
+ if(fits(want))return want
+ let lo=0,hi=want;for(let n=0;n<9;n++){let m=(lo+hi)/2;if(fits(m))lo=m;else hi=m}
+ return lo
+}
+function stance(){
+ if(!free())return
+ let [x,y,s]=cam;lens=1.5*Math.max(H,W*.7);eye=lens/s;tco=Math.cos(turn);tsi=Math.sin(turn)
+ let p=tiltAt(cam);slope=Math.sin(p);cosine=Math.cos(p);stand=sat(p/.3);tall=stand*growth(s);datum=tall?level(x,y,s):0
+}
+function from(at,job){
+ let kept=[cam,slope,cosine,datum,tco,tsi,eye,lens,tall,stand];cam=at;stance()
+ try{return job()}finally{[cam,slope,cosine,datum,tco,tsi,eye,lens,tall,stand]=kept}
+}
+function viewPoint([a,b],height=0){
+ if(!free())return plainView(a,b,height)
+ let dx=a-cam[0],dy=b-cam[1],g=dx*tsi-dy*tco,h=tall?((elev(a,b)-datum)*tall+height*stand)/1000:0,k=cam[2]*eye/Math.max(eye*.06,eye+g*slope-h*cosine)
+ return [W/2+(dx*tco+dy*tsi)*k,H/2-(g*cosine+h*slope)*k]
+}
+const farness=([a,b])=>free()?1+((a-cam[0])*tsi-(b-cam[1])*tco)*slope/eye:1
+function lost([a,b],height=0){
+ if(!free()||slope<.35)return false
+ let f=farness([a,b]);if(f>3.1||f<.1)return true
+ let ex=cam[0]-eye*slope*tsi,ey=cam[1]+eye*slope*tco,ez=eye*cosine*1000,z=(elev(a,b)-datum)*tall+height+10
+ for(let t of [.012,.025,.045,.07,.1,.14,.19,.26,.35,.47,.62])if((elev(a+(ex-a)*t,b+(ey-b)*t)-datum)*tall>z+(ez-z)*t+eye*7)return true
+ return false
+}
+function worldPoint(a,b){
+ if(!free())return plainWorld(a,b)
+ let X=(a-W/2)/lens,Y=(H/2-b)/lens,dg=slope+Y*cosine,dh=Y*slope-cosine,g0=-eye*slope,h0=eye*cosine,[x,y]=cam
+ let at=t=>{let u=X*t,g=g0+dg*t;return [x+u*tco+g*tsi,y+u*tsi-g*tco]}
+ if(!tall)return at(eye)
+ let over=t=>{let [p,q]=at(t);return h0+dh*t-(elev(p,q)-datum)*tall/1000}
+ let low=(-431-datum)*tall/1000,high=(3100-datum)*tall/1000,end=dh<-.02?Math.min(eye*7,(low-h0)/dh):eye*7,t0=Math.max(eye*.05,dh<0?(high-h0)/dh:0),n=48,last=t0,t=t0
+ for(let k=1;k<=n;k++){t=t0+(end-t0)*(k/n)**1.5;if(over(t)<=0)break;last=t}
+ for(let k=0;k<14;k++){let m=(last+t)/2;if(over(m)>0)last=m;else t=m}
+ return at(t)
+}
+
+const surface=document.createElement('canvas'),brush=surface.getContext('2d',{willReadFrequently:true})
+let wide=null,close=null
+const smallTiles=new Map(terrain.map(([,z,x,y],i)=>[x*20000+y,i*16384]))
+async function plainHeights(name){
+ let a=await packed(name+'-packed.bin',name==='fine'?128:1152)
+ if(name==='fine')detail=close=a;else coarse=wide=a
+ ground.refresh(true);draw()
+}
+function plainMap(){if(!plainMap.asked){plainMap.asked=true;plainHeights('region').then(()=>plainHeights('fine')).catch(()=>{$('#tilt').title='Elevation unavailable'})}}
 function interp(a,i,w,x,y){
  return (a[i]*(1-x)+a[i+1]*x)*(1-y)+(a[i+w]*(1-x)+a[i+w+1]*x)*y
 }
-function elev(x,y){
+function plainElev(x,y){
  let u=(x/U+ox)*512,v=(y/U+oy)*512
  let a=(u-302)*128,b=(v-203)*128
- if(!coarse||a<0||b<0||a>=1151||b>=1407)return 0
- let h=interp(coarse,(b|0)*1152+(a|0),1152,a%1,b%1)
- if(!detail||cam[2]<12)return h
+ if(!wide||a<0||b<0||a>=1151||b>=1407)return 0
+ let h=interp(wide,(b|0)*1152+(a|0),1152,a%1,b%1)
+ if(!close||cam[2]<12)return h
  u*=32;v*=32
  let i=u|0,j=v|0,start=smallTiles.get(i*20000+j)
  if(start===undefined)return h
@@ -69,14 +193,13 @@ function elev(x,y){
  if(m>115&&!smallTiles.has((i+1)*20000+j))edge=Math.min(edge,(127-m)/12)
  if(n<12&&!smallTiles.has(i*20000+j-1))edge=Math.min(edge,n/12)
  if(n>115&&!smallTiles.has(i*20000+j+1))edge=Math.min(edge,(127-n)/12)
- return h+(interp(detail,start+(n|0)*128+(m|0),128,m%1,n%1)-h)*edge*sat((cam[2]-12)/40)
+ return h+(interp(close,start+(n|0)*128+(m|0),128,m%1,n%1)-h)*edge*sat((cam[2]-12)/40)
 }
-let slope=0,cosine=1,datum=0
-function viewPoint([a,b],height=0){
+function plainView(a,b,height){
  let [x,y,s]=cam
  return [(a-x)*s+W/2,H/2+(b-y)*s*cosine-(slope?(elev(a,b)+height-datum)*s*slope/1000:0)]
 }
-function worldPoint(a,b){
+function plainWorld(a,b){
  let [x,y,s]=cam,X=x+(a-W/2)/s,Y=y+(b-H/2)/s/cosine
  if(slope)for(let j=0;j<6;j++)Y=y+((b-H/2)/s+(elev(X,Y)-datum)*slope/1000)/cosine
  return [X,Y]
@@ -88,7 +211,7 @@ function drape(part=1){
 }
 function drapeAt([wide,high]){
  let [X,Y,s]=cam
- slope=tilted&&coarse?.56:0
+ slope=tilted&&wide?.56:0
  cosine=Math.sqrt(1-slope*slope);datum=elev(X,Y)
  if(!slope){c.drawImage(surface,0,0,W,H,0,0,wide,high);return}
  let w=W,h=surface.height,source=new Uint32Array(brush.getImageData(0,0,w,h).data.buffer)
@@ -112,23 +235,25 @@ function drapeAt([wide,high]){
  brush.putImageData(result,0,0);c.drawImage(surface,0,0,W,H,0,0,wide,high)
 }
 function changeTilt(){
- tilted=!tilted
- $('#tilt').setAttribute('aria-pressed',tilted)
- if(!ground.ready())return draw()
- let from=lean,to=tilted?.56:0,began=performance.now(),turn=tilted
- if(calm.matches){lean=to;return draw()}
- requestAnimationFrame(function step(t){
-  if(turn!==tilted)return
-  let u=Math.min(1,Math.max(0,t-began)/380);u=u*u*(3-2*u)
-  lean=from+(to-from)*u;stir();draw();if(u<1)requestAnimationFrame(step)
- })
+ if(free())return swing(turn,tilted?0:easy)
+ tilted=!tilted;$('#tilt').setAttribute('aria-pressed',tilted);draw()
+}
+function sight(reach=2.6){
+ let [x,y,s]=cam;if(!free())return [x-W/2/s,y-H/2/s/cosine,x+W/2/s,y+H/2/s/cosine]
+ let xs=[],ys=[];for(let Y of [H/2/lens,-H/2/lens]){let fall=cosine-Y*slope,k=fall>.001?Math.min(reach,cosine/fall):reach,g=eye*(k*(slope+Y*cosine)-slope),u=eye*k*W/2/lens;for(let q of [-u,u]){xs.push(x+q*tco+g*tsi);ys.push(y+q*tsi-g*tco)}}
+ return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]
+}
+function laid([a,b],height,s){
+ let e=.012,[x,y]=viewPoint([a,b],height),[p,q]=viewPoint([a+e,b],height),[u,v]=viewPoint([a,b+e],height),k=e*s
+ return [(p-x)/k,(q-y)/k,(u-x)/k,(v-y)/k,x,y]
 }
 function walls(o,s){
  let p=o.properties,t=p.height_est_m
  if(!slope||!t)return
- let a=o.points.map(v=>viewPoint(v)),b=o.points.map(v=>viewPoint(v,t))
+ let a=o.points.map(v=>viewPoint(v)),b=o.points.map(v=>viewPoint(v,t)),area=q=>q.reduce((sum,[x,y],n)=>{let [u,v]=q[(n+1)%q.length];return sum+x*v-u*y},0),way=o.way||(o.way=Math.sign(area(o.points))||1)
  for(let i=1;i<a.length;i++){
   let [x,y]=a[i-1],[u,v]=a[i]
+  if(area([a[i-1],a[i],b[i],b[i-1]])*way<=0)continue
   c.fillStyle=(u-x)*(v-y)>0?'#94704b':'#b89a71'
   c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineTo(...b[i]);c.lineTo(...b[i-1]);c.fill()
  }

@@ -172,11 +172,11 @@ function tripHtml(F,o){
  if(land>=1)out.push('<dt>On foot'+(boat&&o.water?', the part on land':'')+'</dt><dd>'+(land<3?Math.round(land*12)+' to '+Math.round(land*20)+' minutes':(land/5).toFixed(1)+' to '+(land/3).toFixed(1)+' hours of walking')+' at 3 to 5 km an hour.'+(land>20?(d30===d20?' About '+d30+' day'+(d30>1?'s':'')+' at 20 to 30 km a day.':' About '+d30+' day'+(d30>1?'s':'')+' at 30 km a day, or '+d20+' days at a slower 20 km a day.'):'')+'</dd>')
  if(boat)out.push('<dt>By boat'+(o.water?'':' instead')+'</dt><dd>About '+tripKm(wet)+' km of '+(o.water==='leg'?'this line':'the straight line')+' lies over the lake: about '+tripHours(wet/7.408)+' to '+tripHours(wet/3.704)+' at 2 to 4 knots. That speed is an analogy, not a figure for a lake boat.'+(o.water==='line'&&land>=1?' A walker has to go round the shore, which is longer than this line.':'')+'</dd>')
  if(hill)out.push('<dt>Climb</dt><dd>Up '+tripNum(F.up)+' m ('+tripFeet(F.up)+') and down '+tripNum(F.down)+' m ('+tripFeet(F.down)+') in all. The end lies '+tripNum(Math.abs(F.to-F.from))+' m ('+tripFeet(Math.abs(F.to-F.from))+') '+(F.to>=F.from?'higher':'lower')+' than the start.</dd>')
- else if(o.water!=='leg')out.push('<dt>Climb</dt><dd>'+(coarse?'Part of this line lies beyond the terrain data of the atlas, so no climb is given.':'The terrain data is still loading. Close this and open it again in a moment.')+'</dd>')
+ else if(o.water!=='leg')out.push('<dt>Climb</dt><dd>'+(coarse&&!F.late.length?'Part of this line lies beyond the terrain data of the atlas, so no climb is given.':'The heights along this line are still loading. If they do not appear in a moment, close this and open it again.')+'</dd>')
  out.push('</dl>'+(hill?tripChart(F,o.from,o.to):''))
  let notes=['<b>Modeled estimates.</b> '+(o.straight?'This is a straight line between the two pins. Any road is longer.':'The line is the atlas’s own and is approximate. Nobody has surveyed the ancient track.')+' ORBIS uses 30 km a day for ordinary travelers on foot. The 20 km day and the 3 to 5 km hour are checks. Rests, loads and weather change all of them.']
  if(o.water==='leg')notes.push('The Gospels name no landing place on either shore, so the line across the lake is itself a guess.')
- if(hill)notes.push('Heights come from the terrain grid of this atlas, one value about every 520 m. Small rises are smoothed out, so the climb is a low estimate.')
+ if(hill)notes.push('Heights come from the terrain grid of this atlas, one value about every '+(free()?260:520)+' m. Small rises are smoothed out, so the climb is a low estimate.')
  if(o.study)notes.push('For comparison, a 2025 route study models about 29 km and 1,594 m of cumulative ascent between Jericho and Jerusalem.')
  if(boat)notes.push('No source gives the speed of a small lake boat. The range comes from Casson’s averages for ancient sailing ships: under 2 to 2½ knots against the wind, 3 to 4 knots along coasts with a fair wind. The old boat found at Ginosar is 8.2 m long, and its excavators reckon it needed four rowers and a helmsman. John 6:19 tells of 25 to 30 furlongs rowed against the wind, and Mark 4:37 of a sudden storm.')
  if(hill&&F.lo<-100)notes.push('Season: part of this line lies far below sea level in the Jordan valley, where summers are hot and dry. One report gives summer means of 30 to 32 °C around Jericho, with highs that can reach 47 °C.')
@@ -192,8 +192,9 @@ function tripLeg(){
 function tripSeed(){let p=$('#trip');if(!p||$('#tripMore'))return;p.insertAdjacentHTML('afterend','<details class="more trip" id=tripMore ontoggle="tripOpen(this)"><summary>Trip time and terrain<small>Modeled</small></summary><div id=tripOut></div></details>')}
 function tripOpen(el){
  if(!el.open)return
- let leg=tripLeg()
- $('#tripOut').innerHTML=(leg&&leg.unsure?'<p class=sub><b>Not measured.</b> Where these places stood inside the city is uncertain, so the atlas gives no distance, time or climb for this leg. '+$('#trip').textContent+'.</p>':leg?tripHtml(tripFacts(leg.line),leg):'<p class=sub>No leg is drawn for this step, so nothing is measured. '+$('#trip').textContent+'.</p>')+'<div class=actions><button onclick="measurePanel()">Measure between two places</button></div>'
+ let leg=tripLeg(),F=leg&&!leg.unsure?tripFacts(leg.line):null
+ if(F?.late.length){let at=i;bring(F.late,()=>{if(i===at&&el.isConnected)tripOpen(el)})}
+ $('#tripOut').innerHTML=(leg&&leg.unsure?'<p class=sub><b>Not measured.</b> Where these places stood inside the city is uncertain, so the atlas gives no distance, time or climb for this leg. '+$('#trip').textContent+'.</p>':leg?tripHtml(F,leg):'<p class=sub>No leg is drawn for this step, so nothing is measured. '+$('#trip').textContent+'.</p>')+'<div class=actions><button onclick="measurePanel()">Measure between two places</button></div>'
 }
 
 const measure={a:'',b:'',line:null,km:0}
@@ -210,6 +211,7 @@ function measureRun(){
  if(!A||!B){out.innerHTML='<p class=sub>Choose both places.</p>';return}
  if(va===vb){out.innerHTML='<p class=sub>Choose two different places.</p>';return}
  let far=geoApart(A.g,B.g).d/1000,road=alongRoad(A.P,B.P),line=road?road.line:[A.P,B.P],F=tripFacts(line),across=road?tripFacts([A.P,B.P]).wet:0,study=[va,vb].some(v=>v==='p:Jericho')&&[va,vb].some(v=>/^p:(Jerusalem|Temple|Olivet|Bethany)$/.test(v))
+ if(F.late.length)bring(F.late,()=>{if($('#mA')?.value===va&&$('#mB')?.value===vb)measureRun()})
  Object.assign(measure,{a:va,b:vb,pending:{line,km:road?F.km:far,from:A.n,to:B.n}})
  out.innerHTML='<p class=tripline>Straight line: <b>'+tripKm(far)+' km</b> from '+A.n+' to '+B.n+'.</p><div class=actions><button class=primary onclick="measureShow()">Show on the map</button><button onclick="measureSwap()">Swap</button><button onclick="measureClear()" '+(measure.line?'':'disabled')+'>Clear the line</button></div>'
  +tripHtml(F,{km:road?undefined:far,from:A.n,to:B.n,straight:!road,study,water:road?'':'line',across,via:road?'along the atlas’s line for “'+road.name+'”, with a straight piece from each pin to that line.':'in a straight line.'})

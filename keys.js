@@ -1,4 +1,4 @@
-const shortcutList=[['/ or Ctrl+K, Cmd+K','Search'],['Arrow keys','Move the map'],['+ and −','Zoom in and out'],['3','3D terrain on or off'],['M','Clean map: hide or show the controls'],['F','Filter by life stage or kind'],['B','Hide or show the reading panel'],['J','Hide or show the journey bar'],['R','Recenter on the scene or place'],['N and P','Next and previous journey step'],['Shift+→ and Shift+←','Next and previous journey step'],['Esc','Close a menu or card'],['?','This list']]
+const shortcutList=[['/ or Ctrl+K, Cmd+K','Search'],['Arrow keys','Move the map'],['+ and −','Zoom in and out'],['3','3D terrain on or off'],['Shift+↑ and Shift+↓','Tilt the map more or less'],[', and .','Turn the map left and right'],['0','North at the top'],['M','Clean map: hide or show the controls'],['F','Filter by life stage or kind'],['B','Hide or show the reading panel'],['J','Hide or show the journey bar'],['R','Recenter on the scene or place'],['N and P','Next and previous journey step'],['Shift+→ and Shift+←','Next and previous journey step'],['Esc','Close a menu or card'],['?','This list']]
 const readerList=[['→ and ←','Next and previous passage'],['+ and −','Larger and smaller text'],['C','Copy the passage']]
 function shortcuts(){
  let table=list=>'<dl class=keylist>'+list.map(([k,t])=>'<dt><kbd>'+k+'</kbd></dt><dd>'+t+'</dd>').join('')+'</dl>'
@@ -45,6 +45,11 @@ document.onkeydown=e=>{
  if(key==='n'||key==='p')return act(()=>hop(key==='n'?1:-1))
  if(key==='?')return act(shortcuts)
  if(key==='3')return act(changeTilt)
+ if(free()){
+  if(e.shiftKey&&(key==='ArrowUp'||key==='ArrowDown'))return act(()=>swing(turn,Math.max(0,Math.min(steepest,lean+(key==='ArrowUp'?.17:-.17))),260))
+  if(key===','||key==='.')return act(()=>swing(turn+(key===','?-.35:.35),lean,300))
+  if(key==='0')return act(()=>swing(0,lean))
+ }
  if(key==='r')return act(()=>{reading_panel=false;$('[aria-label="Center on scene"]').click()})
  let step=e.repeat?1.12:1.55
  if(key==='+'||key==='=')return act(()=>zoom(step));if(key==='-'||key==='_')return act(()=>zoom(1/step))

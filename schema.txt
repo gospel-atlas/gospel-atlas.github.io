@@ -68,3 +68,20 @@ Then and Now
 The plans are in meters east and north of a local point. A shape is marked as a
 mapped outline, a published size, placed by description, or proposed. The mapped
 outlines are the footprints of references.geojson.
+
+Elevation
+The map reads its heights from the folder heights. base.bin is an overview of the
+whole map, 576 x 704 heights about 1 km apart. The other files are squares of
+512 x 512 heights, named step-column-row: step 17 is about 260 m between heights,
+19 is 65 m and 20 is 32 m. Column and row count squares of web map tiles at zoom
+step - 9, so 20-1222-831 is tile 11/1222/831. Heights are whole meters. Step 20
+covers longitude 34.3 to 36.2 and latitude 31.05 to 33.7, the others the whole map
+except open sea. land.js holds the list of squares and the coastlines.
+Each file is gzip. Inside, a height is stored as its difference from left + above
+- above left, folded to a whole number without a sign (0, -1, 1, -2 become
+0, 1, 2, 3), with all low bytes first and all high bytes after.
+Source: Mapzen Terrain Tiles. Open sea is 0, the Sea of Galilee -212 and the Dead
+Sea -396, higher than today. Speckle on flat ground is smoothed, false spikes are
+taken out, and one seam near 29.03 N, 36 to 37 E is evened out.
+Browsers without WebGL use region-packed.bin, fine-packed.bin, the land and south
+pictures and the folder relief.

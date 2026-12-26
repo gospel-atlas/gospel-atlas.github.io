@@ -200,7 +200,7 @@ function drawSites(s,occupied){
   if(v.far||!on&&(!showSites||only||!keep(v)||v.list&&!staged||s<(v.s||3)*(compact.matches?1.15:1)*near||s>(v.max||2600)))continue
   if(on&&v.max&&s>v.max*3)continue
   let roof=v.kind==='plan'&&v.p==='Temple'?seen.get('JRS-PLATFORM')?.properties.height_est_m||0:0,[x,y]=viewPoint(o.centre,roof)
-  if(x<-60||y<-60||x>W+60||y>H+60)continue
+  if(x<-60||y<-60||x>W+60||y>H+60||!main&&lost(o.centre,roof))continue
   let quiet=v.quiet&&!main,call=!v.at&&!v.kind||v.kind==='call'||v.kind==='arrow'||v.lead,font=quiet||v.kind==='area'?'italic 600 13px Georgia':'600 12.5px Arial'
   c.font=font;let w=c.measureText(v.n).width+(call?26:12)
   if(v.kind==='arrow'){
@@ -230,7 +230,7 @@ function drawSites(s,occupied){
  if(showRoads&&s>=16&&s<330)for(let r of roads){
   if(!r[1])continue
   let t=r[1]+' · approximate';c.font='italic 600 12px Georgia';let w=c.measureText(t).width+10
-  for(let f of [.5,.36,.64,.24,.78]){let [x,y]=viewPoint(r.line[Math.floor(r.line.length*f)]);if(!clear(x-w/2,y-24,x+w/2,y-4))continue;label(t,x,y-9,'italic 600 12px Georgia','#ffe9b4');busy.push([x-w/2,y-24,x+w/2,y-4]);break}
+  for(let f of [.5,.36,.64,.24,.78]){let q=r.line[Math.floor(r.line.length*f)],[x,y]=viewPoint(q);if(lost(q)||!clear(x-w/2,y-24,x+w/2,y-4))continue;label(t,x,y-9,'italic 600 12px Georgia','#ffe9b4');busy.push([x-w/2,y-24,x+w/2,y-4]);break}
  }
  rivalRings()
 }

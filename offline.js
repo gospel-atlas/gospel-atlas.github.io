@@ -21,7 +21,7 @@ function toast(text,label,act){
  offlineNote('Offline copy: getting ready.')
  sw.addEventListener('message',e=>{
   let m=e.data||{}
-  if(m.type==='offline')offlineNote(m.done>=m.total?'Offline copy: ready. The whole atlas opens without a connection.':'Offline copy: saving map files, '+Math.round(100*m.done/m.total)+'% done.')
+  if(m.type==='offline')offlineNote(m.done>=m.total?'Offline copy: ready. The whole atlas opens without a connection. Hills far from the Gospel places are a little less sharp there, unless you have looked at them before.':'Offline copy: saving map files, '+Math.round(100*m.done/m.total)+'% done.')
   if(m.type==='updated')toast('A newer version of the atlas is ready.','Refresh',()=>location.reload())
  })
  let begin=async()=>{
@@ -32,7 +32,9 @@ function toast(text,label,act){
    if(navigator.onLine===false)return offlineNote('You are offline and using the saved copy.')
    if(had)ready.active.postMessage('check')
    if(navigator.connection?.saveData)return offlineNote('Offline copy: places you have opened. Data saver is on, so the rest is not downloaded.')
-   ready.active.postMessage('warm')
+   let fill=()=>sw.controller?.postMessage(free()?'warm':'warm flat')
+   ready.active.postMessage(free()?'warm':'warm flat')
+   sw.addEventListener('controllerchange',fill)
   }catch(e){offlineNote('Offline copy: not available in this browser.')}
  }
  let start=()=>later(()=>setTimeout(begin,1200))
