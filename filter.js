@@ -132,6 +132,7 @@ function filterName(){
  return s.length===1?lifeStages[s[0]][1]:s.length?s.length+' stages':g.length===1?gospelNames[g[0]]:g.length?g.length+' Gospels':cf.length===1?confidence[cf[0]][0]:cf.length<5?'Confidence':tr.length===1?tiers[tr[0]][0]:tr.length?tr.length+' labels':k.length===1?kinds4[k[0]][0]:'on'
 }
 function syncFilter(){
+ lendSites()
  let on=filtering()
  for(let b of document.querySelectorAll('.filterOn')){b.setAttribute('aria-pressed',on);b.textContent=on?'Filter · '+filterName():'Filter'}
  for(let b of document.querySelectorAll('.filterOff'))b.hidden=!on
@@ -173,8 +174,7 @@ function filterResults(){
 }
 function showKept(){
  let at=[...pinsKept().map(pt),...sitesKept().filter(s=>!s.far).map(s=>siteAt(s.id).centre)];dlg.close()
- if(!showSites)toggleLayer('sites')
- if(only)$('#wonder').click()
+ if(!showSites){toggleLayer('sites');lent=true}
  if(!at.length){let s=sitesKept()[0];return s&&openSite(s.id)}
  if(compact.matches)ui.lower()
  let l=Math.min(...at.map(p=>p[0])),r=Math.max(...at.map(p=>p[0])),t=Math.min(...at.map(p=>p[1])),b=Math.max(...at.map(p=>p[1]))
@@ -203,6 +203,14 @@ const legStart=()=>route.length&&events[i].old?events[stepOf(events[i].old-1)][1
 const pinShown=k=>narrowed()?scene(i).pins.has(k)||k===legStart():keep(cards[k])
 const siteShown=s=>narrowed()?scene(i).sites.has(s.id):keep(s)
 const workShown=o=>!narrowed()||scene(i).works.has(o.id)
+const sitesOn=()=>showSites||narrowed()
+let lent=false,had=false
+function lendSites(){
+ let f=filtering()&&(!!libOn||picked.stages.size>0||picked.kinds.size<4||picked.conf.size<5||picked.tiers.size>0)
+ let turn=on=>{lent=on;if(showSites!==on){showSites=on;syncLayers();ground.refresh();draw()}}
+ if(f&&!had&&!showSites)turn(true);else if(!filtering()&&lent)turn(false)
+ had=f
+}
 const ringShown=(...ids)=>!narrowed()||ids.some(id=>scene(i).sites.has(id))
 let viewState=''
 function syncView(){
@@ -212,7 +220,7 @@ function syncView(){
 }
 function toggleStepView(){
  if(stepOnly&&!narrowed()){if(only)$('#wonder').click();let g=picked.gospels;picked.gospels=new Set;clearFilter();picked.gospels=g;syncGospel();syncFilter()}
- else stepOnly=!stepOnly
+ else{stepOnly=!stepOnly;if(showSites===stepOnly)toggleLayer('sites')}
  draw();say(narrowed()?'Only this step is shown':'Every place is shown')
 }
 const legKnown=t=>route.length>0||/^(≈|Boat|Uphill)/.test(t)

@@ -84,7 +84,7 @@ function finish(){
   if(extra)$('aside').insertAdjacentHTML('beforeend',extra)
  }
  textSize(0)
- $('#wonder').setAttribute('aria-pressed',only);$('#slider').setAttribute('aria-valuetext','Step '+(i+1)+' of '+events.length+', '+events[i][2])
+ $('#slider').setAttribute('aria-valuetext','Step '+(i+1)+' of '+events.length+', '+events[i][2])
 }
 for(let name of ['go','city','inspectBuilding']){
  let original=window[name]

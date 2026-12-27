@@ -247,7 +247,7 @@ function growLand(){
 }
 
 function regions(xy,s){
- if(!showSites||s>150||free()&&xy!==viewPoint)return
+ if(!sitesOn()||s>150||free()&&xy!==viewPoint)return
  let fade=1-sat((s-60)/90)
  let glow=(lat,lon,km,color,a)=>{let P=project(lat,lon),[x,y]=xy(P),r=km*s,far=farness(P);if(far>2.3||far<.5||free()&&(x<-W*.7||x>W*1.7||y<-H*.7||y>H*1.7))return;if(free()){c.save();c.transform(...laid(P,0,s));x=y=0}else if(x+r<0||y+r<0||x-r>W||y-r>H)return;let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+color+','+a+')');g.addColorStop(.55,'rgba('+color+','+a*.62+')');g.addColorStop(1,'rgba('+color+',0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);if(free())c.restore()}
  c.save();c.globalAlpha=fade
@@ -385,19 +385,18 @@ function openWater(xy,s){
 function country(xy,s){regions(xy,s);waters(xy,s);farmland(xy,s);cityGround(xy,s);routes(xy,s);palaceGround(xy,s);mappedOutline(xy,s);wellhead(xy,s)}
 const streetLine=()=>{let e=pt('Siloam');return [...jer.tyro.filter(p=>p[1]<e[1]-.12&&p[1]>=latY(31.7758)),[e[0],e[1]-.03]]}
 function steppedStreet(xy,s,a){
- if(!showSites)return
  let m=s/1000,line=streetLine()
  c.save();c.globalAlpha=a*.8;c.lineCap='butt';trace(xy,line);c.setLineDash([m*13,m*5]);c.lineWidth=Math.max(2,m*9);c.strokeStyle='#5b4526';c.stroke();c.lineWidth=Math.max(1,m*7);c.strokeStyle='#ecdcb4';c.stroke();c.restore()
 }
 function palaceGround(xy,s){
- if(s<120||!showSites)return
+ if(s<120)return
  let [x,y]=xy(project(31.8527,35.4358)),m=s/1000;c.save();c.globalAlpha=sat((s-120)/120)
  c.beginPath();c.ellipse(x,y,235*m,190*m,.6,0,7);c.fillStyle='#d9c08a66';c.fill();c.setLineDash([m*16,m*10]);c.lineWidth=Math.max(1.4,m*3);c.strokeStyle='#f6e2b0cc';c.stroke();c.setLineDash([]);c.restore()
 }
 function wellhead(xy,s){if(s<260||!showLand)return;let [x,y]=xy(pt('Well'));c.save();c.globalAlpha=sat((s-260)/140);drawWell(c,x,y,s/1000*1.5);c.restore()}
 
 function cityWalls(s){
- if(s<110||!showSites)return
+ if(s<110)return
  let [L,T,R,B]=sight(),[X,Y]=jer.ring[0];if(X<L-1.3||X>R+1.3||Y<T-1.5||Y>B+1.5||farness([X,Y])>2.7)return
  let a=sat((s-110)/90),m=s/1000/farness([X,Y]),put=(line,h)=>{c.beginPath();for(let p of line)c.lineTo(...viewPoint(p,h))}
  c.save();c.lineJoin='round';c.lineCap='butt';c.globalAlpha=a
@@ -415,7 +414,7 @@ function cityWalls(s){
  c.restore()
 }
 function templePlan(s){
- if(s<430||!showSites)return
+ if(s<430)return
  let o=seen.get('JRS-PLATFORM');if(!o)return
  let m=s/1000/farness(o.centre),h=o.properties.height_est_m||0,p=(la,lo)=>viewPoint(project(la,lo),h),[L,T,R,B]=sight()
  if(o.centre[0]<L-.3||o.centre[0]>R+.3||o.centre[1]<T-.5||o.centre[1]>B+.5||farness(o.centre)>2.2)return
@@ -430,7 +429,7 @@ function templePlan(s){
 
 const surveyed={"machaerus":[[31.567784,35.624108],[31.567253,35.624606],[31.567097,35.624404],[31.567016,35.624142],[31.567319,35.623724],[31.567364,35.623834],[31.567473,35.62369],[31.56756,35.623684],[31.567678,35.623759],[31.567769,35.623872],[31.567784,35.624108]],"tell":[[31.872433,35.443906],[31.872115,35.443743],[31.871556,35.443456],[31.871164,35.443284],[31.871046,35.443273],[31.870307,35.44322],[31.869836,35.44322],[31.869763,35.443244],[31.869697,35.44327],[31.869608,35.443311],[31.869521,35.443381],[31.869444,35.443499],[31.869384,35.443764],[31.869407,35.443944],[31.869431,35.444073],[31.869418,35.444271],[31.869506,35.444271],[31.869591,35.44426],[31.869669,35.444365],[31.869829,35.444392],[31.869959,35.444435],[31.870123,35.444515],[31.87036,35.444577],[31.870592,35.444625],[31.870806,35.444697],[31.870991,35.444802],[31.871173,35.444947],[31.87128,35.445051],[31.871383,35.445132],[31.871489,35.445215],[31.871685,35.445293],[31.872022,35.44539],[31.872257,35.445411],[31.8723,35.445315],[31.87238,35.445009],[31.872474,35.44466],[31.872556,35.444284],[31.872523,35.444035],[31.872433,35.443906]]}
 function mappedOutline(xy,s){
- if(s<130||!showSites)return
+ if(s<130)return
  c.save();c.globalAlpha=sat((s-130)/120);c.lineJoin='round'
  for(let k in surveyed){let line=surveyed[k].line||(surveyed[k].line=surveyed[k].map(v=>project(...v)));if(!onView(line,s))continue
   trace(xy,line);c.closePath();c.fillStyle='#e9d3a02e';c.fill();c.lineWidth=3.4;c.strokeStyle='#2b2414a6';c.stroke();c.lineWidth=1.7;c.strokeStyle='#9fe0d6';c.stroke()}

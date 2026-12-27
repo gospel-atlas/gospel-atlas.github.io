@@ -14,16 +14,17 @@ function cleanMap(on=!(compact.matches?ui.state==='bare':body.classList.contains
  else{setFold('clean',on);(on?$('#bring'):$('#cleanOn')).focus({preventScroll:true})}
  say(on?'Map controls hidden':'Map controls shown');draw()
 }
+function toggleWonders(){only=!only;$('#wonder').classList.toggle('primary',only);syncLayers();draw();say(only?'Wonders are marked in gold':'Wonders are hidden')}
 function toggleLayer(k){
- if(k==='sites'){showSites=!showSites;if(!showSites&&selected?.site)city(selected.site.p)}
+ if(k==='sites'){showSites=!showSites;lent=false;if(!showSites&&selected?.site)city(selected.site.p)}
  else showLand=showRoads=!showLand
  syncLayers();ground.refresh();draw()
 }
 syncFilter()
 function syncLayers(){
- let on={sites:showSites,land:showLand,homes:showInfill,wonders:only}
+ let on={sites:showSites,land:showLand,homes:showInfill}
  for(let b of document.querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',on[b.dataset.layer])
- $('#wonder').textContent='✦ Wonders · '+(only?'On':'Off')
+ let word=(only?'Hide':'Show')+' wonders';if(!$('#wonder').textContent.endsWith(word)){$('#wonder').textContent='✦ '+word;$('#wonder').title=only?'Take the gold marks away':'Mark the places of Gospel wonders in gold'}$('#wonder2').textContent=word;$('#wonder2').classList.toggle('on',only);document.body.classList.toggle('golden',only)
  layerState();document.getElementById('lsites')?.setAttribute('aria-checked',showSites);document.getElementById('lland')?.setAttribute('aria-checked',showLand)
 }
 new MutationObserver(syncLayers).observe($('#infill'),{childList:true,attributes:true});new MutationObserver(syncLayers).observe($('#wonder'),{attributes:true})

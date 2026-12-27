@@ -116,8 +116,9 @@ if(free())regions(viewPoint,s)
 buildWorld(xy,s)
 if(!chosen&&!quietStep&&route.length){let way=onGround(route);path(xy,way,'#482d1cbc',5);path(xy,way,'#ffda86',2.7,[7,4])}
 let occupied=[]
-for(let k of new Set(cur?[cur,...pinOrder()]:pinOrder())){
-if(only&&!wonders[k]||k!==cur&&!pinShown(k)||s>2300||selected&&!selected.site&&k===selected.properties.place)continue
+let order=pinOrder();if(only)order=[...order.filter(k=>wonders[k]),...order.filter(k=>!wonders[k])]
+for(let k of new Set(cur?[cur,...order]:order)){
+if(k!==cur&&!pinShown(k)||s>2300||selected&&!selected.site&&k===selected.properties.place)continue
 let [x,y]=xy(pt(k)),active=k==cur&&!selected?.site
 if(x<1||x>W-1||y<1||y>H-1||!active&&lost(pt(k)))continue
 let t=nameOf(k),font=active?'bold 16px Arial':'600 13px Arial';c.font=font;let w=c.measureText(t).width+14
@@ -127,10 +128,10 @@ for(let sign of sides){let xx=x+sign*(w/2+10),l=Math.min(x-6,xx-w/2),r=Math.max(
 if(l<0||r>W||occupied.some(([a,b,v])=>Math.abs(v-y)<23&&l<b&&r>a))continue
 box=[l,r,y,xx];break}
 if(!box&&!active){
-if(s>=45&&!hits.some(h=>Math.abs(h[3]-y)<14&&x>h[1]-8&&x<h[2]+8)){c.beginPath();c.fillStyle=only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=2;c.arc(x,y,5,0,7);c.fill();c.stroke();hits.push([k,x-7,x+7,y])}
+if(s>=45&&!hits.some(h=>Math.abs(h[3]-y)<14&&x>h[1]-8&&x<h[2]+8)){c.beginPath();c.fillStyle=only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=2;c.arc(x,y,only&&wonders[k]?7:5,0,7);c.fill();c.stroke();hits.push([k,x-7,x+7,y])}
 continue}
 let [l,r,v,xx]=box||[x-w/2,x+w/2,y,x];occupied.push([l,r,v]);hits.push([k,l,r,y])
-c.beginPath();c.fillStyle=active?'#be5527':only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=1.8;c.arc(x,y,active?8:5,0,7);c.fill();c.stroke()
+c.beginPath();c.fillStyle=active?'#be5527':only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=1.8;c.arc(x,y,active?8:only&&wonders[k]?7:5,0,7);c.fill();c.stroke()
 if(active){c.fillStyle='#903e20';c.beginPath();c.roundRect(xx-w/2,y-14,w,28,5);c.fill()}
 label(t,xx,y+5,font)}
 drawTargets(xy,s);drawSites(s,occupied);let km=[50,20,10,5,2,1,.5,.2,.1,.05,.02,.01,.005,.002].find(n=>n*s<90)||.01

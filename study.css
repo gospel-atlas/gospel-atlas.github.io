@@ -352,3 +352,5 @@ header strong,header nav button{white-space:nowrap}
 .stepview #layers2>:not(.stepAll),.stepview #layers>:not(.stepAll),.stepview #key span+span{display:none}
 .wide #layers2 .stepAll{box-shadow:0 1px 5px #0003}
 aside .loc button{margin:0 0 0 12px;vertical-align:baseline}#leg[hidden],#stepSources[hidden]{display:none}
+#layers #wonder2.on{color:#fff}#layers #wonder2.on:before{background:#19544c}
+#key .gold{display:none}.golden #key .gold{display:inline;color:#7d5606}

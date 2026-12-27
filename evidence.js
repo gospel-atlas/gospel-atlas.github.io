@@ -124,7 +124,7 @@ function rivalRings(){
  })
 }
 
-let showSites=true,showRoads=true
+let showSites=false,showRoads=true
 const siteList_=sites.map(s=>{
  let centre=project(...(s.fig==='egypt'&&s.far?[31.3,33.9]:!s.far&&s.at||s.look||gps[s.p])),half=(s.span||(s.s>=140?.55:s.s>=60?1.7:4.5))/3.3
  let o={id:'G-'+s.id,site:s,centre,points:[],box:[centre[0]-half,centre[1]-half,centre[0]+half,centre[1]+half],properties:{place:s.p,name:s.n,geometry_status:'site',kind:'gospel'}}
@@ -189,7 +189,7 @@ function drawSites(s,occupied){
  if(selected?.site?.fig==='egypt'&&selected.site.id!=='return'||step==='egypt')drawCorridor(s)
  if(step==='census'||selected?.site?.id==='census'||selected?.site?.id==='pilgrims')drawWays(s)
  if(selected?.site?.id==='steps'&&s>200)path(viewPoint,streetLine(),'#33200e',s*.011,[s*.013,s*.005]),path(viewPoint,streetLine(),'#ffe9b4',s*.007,[s*.013,s*.005])
- if(!showSites&&!selected?.site&&!step)return rivalRings()
+ let all=sitesOn();if(!all&&!selected?.site&&!step)return rivalRings()
  let staged=picked.stages.size>0||!!libOn,few=narrowed()||staged&&sites.filter(keep).length<45,near=few?0:staged?.22:1
  siteOrder=siteOrder||[...siteList_].sort((a,b)=>a.site.s-b.site.s||(rankOf[a.site.kind]||0)-(rankOf[b.site.kind]||0))
  let busy=occupied.map(([l,r,y])=>[l-2,y-13,r+2,y+13]).concat(marks.map(m=>m.slice(0,4)),hits.filter(h=>h[2]-h[1]<16).map(([,l,r,y])=>[l,y-7,r,y+7]),underControls())
@@ -197,7 +197,7 @@ function drawSites(s,occupied){
  let claim=(l,t,r,b,o)=>{busy.push([l,t,r,b]);marks.push([l,t,r,b,o])}
  for(let o of [...siteOrder.filter(hot),...siteOrder.filter(o=>!hot(o))]){
   let v=o.site,on=hot(o),main=o===selected||step===v.id&&!selected
-  if(v.far||!on&&(!showSites||only||!siteShown(v)||v.list&&!staged||s<(v.s||3)*(compact.matches?1.15:1)*near||s>(v.max||2600)))continue
+  if(v.far||!on&&(!all||!siteShown(v)||v.list&&!staged||s<(v.s||3)*(compact.matches?1.15:1)*near||s>(v.max||2600)))continue
   if(on&&v.max&&s>v.max*3)continue
   let roof=v.kind==='plan'&&v.p==='Temple'?seen.get('JRS-PLATFORM')?.properties.height_est_m||0:0,[x,y]=viewPoint(o.centre,roof)
   if(x<-60||y<-60||x>W+60||y>H+60||!main&&lost(o.centre,roof))continue

@@ -1,4 +1,4 @@
-const VERSION='v6.7',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
+const VERSION='v6.8',DATA='atlas-data-3',CODE='atlas-code-',META='atlas-meta'
 const code=['./','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','bible-license.txt','schema.txt','plates.css','phone.css','study.css','data.js','passages.js','plates.js','geo.js','scripture.js','sites.js','land.js','terrain.js','features.js','base.js','lanes.js','lines.js','relief.js','ground.js','evidence.js','filter.js','figures.js','country.js','atlas.js','phone.js','reader.js','search.js','keys.js','panels.js','offline.js']
 const data=['heights/base.bin','land.webp','references.geojson','illustrative.geojson','ground.webp','plates.png','egypt.webp']
 const root=new URL('./',location).pathname,known=new Set(code),at=name=>new URL(name,new URL(root,location)).href

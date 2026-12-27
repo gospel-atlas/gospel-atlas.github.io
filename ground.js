@@ -447,7 +447,7 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,pull.x+lay*pull.y);}`,'varying
   let line=jer.wall.flatMap(w=>w[0]);add('=walls',{box:bounds(line)},raiseWalls,true)
   return workList=[...groups.values()]
  }
- const stock=()=>[...works().filter(t=>!t.sites||showSites),...(showInfill&&contexts.length?homePlaces():[])]
+ const stock=()=>[...works(),...(showInfill&&contexts.length?homePlaces():[])]
  const ink=(h,a=255)=>['',...rgba4(h).slice(0,3),a]
  const inward=q=>{let area=0,n=q.length;for(let i=0;i<n;i++){let [x,y]=q[i],[a,b]=q[(i+1)%n];area+=x*b-a*y}let way=area>0?1:-1;return q.map(([x,y],i)=>{let [a,b]=q[(i+1)%n],l=Math.hypot(a-x,b-y)||1;return [-(b-y)/l*way,(a-x)/l*way]})}
  function outline(p,q,inn,z,up,paint,lay,dash){
