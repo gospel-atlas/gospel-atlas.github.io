@@ -51,8 +51,8 @@ function inOpen(P,at){
 function center(k,span){return [...pt(k),Math.min(roomX(),roomY())/span]}
 function focusMap(mode){
 selected=null;$('#view').value=mode
-let k=events[i][1],[x,y]=spot(i),[a,b]=route[0]||[x,y]
-target=mode=='Region'?whole():mode=='Jerusalem'?center('Jerusalem',3.35):mode=='Galilee'?center('Galilee',39):mode=='Bethlehem'?center('Bethlehem',6):[(x+a)/2,(y+b)/2,Math.min(roomX()/(Math.abs(x-a)*1.22+5),roomY()/(Math.abs(y-b)*1.28+5))]
+let k=events[i][1],[x,y]=spot(i),[a,b]=route[0]||[x,y],room=dist<6?1.4+dist*.6:5
+target=mode=='Region'?whole():mode=='Jerusalem'?center('Jerusalem',3.35):mode=='Galilee'?center('Galilee',39):mode=='Bethlehem'?center('Bethlehem',6):[(x+a)/2,(y+b)/2,Math.min(roomX()/(Math.abs(x-a)*1.22+room),roomY()/(Math.abs(y-b)*1.28+room))]
 if(mode=='Follow journey'&&events[i].site)target=frameSite(siteAt(events[i].site))
 else if(mode=='Follow journey'&&!dist)target=center(k,cityKeys.includes(k)?3.2:21)
 animate()}
@@ -78,7 +78,7 @@ function paintLand(xy,s){
 c.fillStyle='#d9c8a6';c.fillRect(0,0,W,H)
 if(free()){
  let [l,t,w,h]=extent(),[a,b]=xy([l,t]);if(tint.ready)c.drawImage(tint,a,b,w*s,h*s)
- groundPass(xy,s);openWater(xy,s);country(xy,s);streetPlan(xy,s);return
+ groundPass(xy,s);openWater(xy,s);country(xy,s);streetPlan(xy,s);flatWorks(xy,s);return
 }
 let shown=[]
 for(let [img,x,y,w,h,z] of layers){let [a,b]=xy([x,y])
@@ -106,7 +106,7 @@ if(surface.width!==sw||surface.height!==sh){surface.width=sw;surface.height=sh}
 c=brush;brush.setTransform(sw/W,0,0,sh/H,0,0);paintLand(xy,s);brush.setTransform(1,0,0,1,0,0)
 c=screen;H=actual
 drape(part)}
-xy=viewPoint
+xy=viewPoint;syncView()
 $('#tilt').textContent=tilted||compact.matches?'3D':'2D'
 $('#tilt').title=tilted?'Look straight down  (3)':'Tilt terrain  (3)';compass()
 $('#near').disabled=s>=closest()-.01;$('[aria-label="Zoom out"]').disabled=s<=floor()*1.001
@@ -114,28 +114,35 @@ $('#wide').textContent=(W/s).toFixed(W/s<10?1:0)+' km across'
 if(s<12){for(let [t,a,b] of [['N E G E V',30.65,34.78],['G A L I L E E',32.99,35.26],['S A M A R I A',32.35,35.18],['J U D A E A',31.55,34.87],['P E R A E A',31.97,35.79],['Mediterranean Sea',32.6,34.23],['Dead Sea',31.41,35.61]])if(farness(project(a,b))<2.4)label(t,...xy(project(a,b)),'italic 16px Georgia','#f5eacc')}
 if(free())regions(viewPoint,s)
 buildWorld(xy,s)
-if(!chosen&&!quietStep&&route.length){path(xy,route,'#482d1cbc',5);path(xy,route,'#ffda86',2.7,[7,4])}
+if(!chosen&&!quietStep&&route.length){let way=onGround(route);path(xy,way,'#482d1cbc',5);path(xy,way,'#ffda86',2.7,[7,4])}
 let occupied=[]
 for(let k of new Set(cur?[cur,...pinOrder()]:pinOrder())){
-if(only&&!wonders[k]||k!==cur&&!keep(cards[k])||s>2300||selected&&!selected.site&&k===selected.properties.place)continue
+if(only&&!wonders[k]||k!==cur&&!pinShown(k)||s>2300||selected&&!selected.site&&k===selected.properties.place)continue
 let [x,y]=xy(pt(k)),active=k==cur&&!selected?.site
 if(x<1||x>W-1||y<1||y>H-1||!active&&lost(pt(k)))continue
 let t=nameOf(k),font=active?'bold 16px Arial':'600 13px Arial';c.font=font;let w=c.measureText(t).width+14
-let box=null
-for(let sign of (x>W*.6?[-1,1]:[1,-1])){let xx=x+sign*(w/2+10),l=Math.min(x-6,xx-w/2),r=Math.max(x+6,xx+w/2)
+let box=null,sides=x>W*.6?[-1,1]:[1,-1]
+if(active&&!chosen&&route.length){let [a,b]=xy(route[0]);if(Math.abs(b-y)<24&&(a-x)*sides[0]>0&&Math.abs(a-x)<w+22)sides.reverse()}
+for(let sign of sides){let xx=x+sign*(w/2+10),l=Math.min(x-6,xx-w/2),r=Math.max(x+6,xx+w/2)
 if(l<0||r>W||occupied.some(([a,b,v])=>Math.abs(v-y)<23&&l<b&&r>a))continue
 box=[l,r,y,xx];break}
 if(!box&&!active){
-if(s>=45&&!hits.some(h=>Math.abs(h[3]-y)<14&&x>h[1]-8&&x<h[2]+8)){c.beginPath();c.fillStyle=wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=2;c.arc(x,y,5,0,7);c.fill();c.stroke();hits.push([k,x-7,x+7,y])}
+if(s>=45&&!hits.some(h=>Math.abs(h[3]-y)<14&&x>h[1]-8&&x<h[2]+8)){c.beginPath();c.fillStyle=only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=2;c.arc(x,y,5,0,7);c.fill();c.stroke();hits.push([k,x-7,x+7,y])}
 continue}
 let [l,r,v,xx]=box||[x-w/2,x+w/2,y,x];occupied.push([l,r,v]);hits.push([k,l,r,y])
-c.beginPath();c.fillStyle=active?'#be5527':wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=1.8;c.arc(x,y,active?8:5,0,7);c.fill();c.stroke()
+c.beginPath();c.fillStyle=active?'#be5527':only&&wonders[k]?'#fbd178':'#174f48';c.strokeStyle='#fff8d9';c.lineWidth=1.8;c.arc(x,y,active?8:5,0,7);c.fill();c.stroke()
 if(active){c.fillStyle='#903e20';c.beginPath();c.roundRect(xx-w/2,y-14,w,28,5);c.fill()}
 label(t,xx,y+5,font)}
 drawTargets(xy,s);drawSites(s,occupied);let km=[50,20,10,5,2,1,.5,.2,.1,.05,.02,.01,.005,.002].find(n=>n*s<90)||.01
 $('#status').textContent=compact.matches||W>900?(showInfill?(compact.matches?'Illustrative homes · ':'Inferred buildings on · '):'')+'Mapzen · OpenBible · © OpenStreetMap contributors':(showInfill?'Illustrative homes · ':'')+'© OpenStreetMap contributors'
 if(compact.matches)return phoneScale(km<1?km*1000+' m':km+' km',Math.round(km*s))
 c.fillStyle='#fff9e5';c.fillRect(W-16-km*s,H-22,km*s,2);label(km<1?km*1000+' m':km+' km',W-16-km*s/2,H-28,'12px Arial')
+}
+function onGround(line){
+ if(!slope)return line
+ if(line.dense)return line.dense
+ let all=line.slice(1).reduce((s,p,n)=>s+len(p,line[n]),0),out=[line[0]];line.slice(1).forEach((p,n)=>{let a=line[n],k=Math.max(1,Math.ceil(len(a,p)/all*90));for(let j=1;j<=k;j++)out.push([a[0]+(p[0]-a[0])*j/k,a[1]+(p[1]-a[1])*j/k])})
+ return line.dense=out
 }
 function phoneScale(text,wide){let el=$('#scale'),key=text+wide;if(el.key!==key){el.key=key;el.firstElementChild.textContent=text;el.lastElementChild.style.width=wide+'px'}}
 function resize(){W=cv.clientWidth;H=cv.clientHeight;cv.width=W*2;cv.height=H*2;c.scale(2,2);if(!initialized){initialized=true;target=cam=center('Jerusalem',1.72)}draw()}
@@ -367,10 +374,12 @@ if([35,36,37,41].includes(o))return 'City locations uncertain · Timing unknown'
 return '≈ '+n+' km · '+(dist>30?(Math.ceil(dist/30)===Math.ceil(dist/20)?'':Math.ceil(dist/30)+'–')+Math.ceil(dist/20)+' walking days':dist<3?Math.round(dist*12)+'–'+Math.round(dist*20)+' min on foot':(dist/5).toFixed(1)+'–'+(dist/3).toFixed(1)+' walking hours')}
 function go(n,auto=false){
 if(!auto)stop();if(n<0||n>=events.length)return;dlg.close();chosen=null;reading=null;only=false;$("#wonder").classList.remove("primary");selected=null;i=n
-let [phase,k,t,ref,day,desc]=events[i],trip=model(),related=records.map((r,j)=>r[0]==k?j:-1).filter(j=>j>=0)
-let o=events[n].old,at=events[n].site&&siteAt(events[n].site);if(o==36)related=[0,12,14,5,8];if(o==12)related.push(4);if(o==27)related.push(11);if(o==34)related.push(9);if(at)related=[]
+let [phase,k,t,ref,day,desc]=events[i],trip=model(),at=events[n].site&&siteAt(events[n].site)
 $('#count').textContent='Step '+(i+1)+' / '+events.length;syncGospel();$('#phase').textContent=stages[phase];$('#slider').value=i;$('#prev').disabled=hopTo(-1)<0;$('#next').disabled=hopTo(1)<0
-$('aside').innerHTML=dateBtn(n)+'<small>'+day+'</small><h1>'+t+'</h1><div id=gbox>'+gospelBlock(n)+'</div><div class=loc>⌖　'+whereOf(n)+'</div>'+(at?siteLine(at.site)+'<button class=text onclick="openSite(\''+at.site.id+'\')">What is known about this place →</button>':coord(k)+'<button class=text onclick="city(\''+k+'\')">Explore '+nameOf(k)+' →</button>'+nearby(k))+'<p>'+desc+'</p>'+(at?figureFor(at.site)+siteCite(at.site):cite(k))+'<div class=box><div class=row><b>'+ref+'</b><select aria-label="Bible translation" onchange="ver=this.selectedIndex;verse()"><option>King James</option><option>American Standard</option></select></div><div id=verses tabindex=0></div><button class=text onclick="reading=null;reader()">Expand &amp; compare ↗</button></div><hr><small>Travel estimate</small><p class=sub id=trip>'+trip+'</p><button class=text onclick="method()">How routes are drawn ↗</button><hr><small>Historical sources</small>'+related.map(entry).join('')+'<button class=text onclick="library()">Browse all sources →</button>'
+$('aside').innerHTML=dateBtn(n)+'<small>'+day+'</small><h1>'+t+'</h1><div id=gbox>'+gospelBlock(n)+'</div><div class=loc>⌖　'+whereOf(n)+'<button class=text onclick="'+(at?'openSite(\''+at.site.id:'city(\''+k)+'\')">About this place →</button></div><p>'+desc+'</p>'+(at?figureFor(at.site):'')+'<div class=box><div class=row><b>'+ref+'</b><select aria-label="Bible translation" onchange="ver=this.selectedIndex;verse()"><option>King James</option><option>American Standard</option></select></div><div id=verses tabindex=0></div><button class=text onclick="reading=null;reader()">Expand &amp; compare ↗</button></div>'
++'<div id=leg><hr><small>The way there</small><p class=sub id=trip>'+trip+'</p><button class=text onclick="method()">How routes are drawn ↗</button></div><hr>'
++(at?'<details><summary>How sure is this place? · '+surety[at.site.c][0]+'</summary>'+siteLine(at.site)+'</details>'+siteCite(at.site):'')
++'<details id=stepSources><summary></summary>'+scene(n).records.map(entry).join('')+'<button class=text onclick="library()">Browse all sources →</button></details>';legLine(trip)
 $('aside select').selectedIndex=ver;verse();$('aside').scrollTop=0
 if(W)focusMap('Follow journey')
 if(hopTo(1)<0)stop()}

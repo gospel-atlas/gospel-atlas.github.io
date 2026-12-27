@@ -190,14 +190,14 @@ function drawSites(s,occupied){
  if(step==='census'||selected?.site?.id==='census'||selected?.site?.id==='pilgrims')drawWays(s)
  if(selected?.site?.id==='steps'&&s>200)path(viewPoint,streetLine(),'#33200e',s*.011,[s*.013,s*.005]),path(viewPoint,streetLine(),'#ffe9b4',s*.007,[s*.013,s*.005])
  if(!showSites&&!selected?.site&&!step)return rivalRings()
- let staged=picked.stages.size>0||!!libOn,few=staged&&sites.filter(keep).length<45,near=few?0:staged?.22:1
+ let staged=picked.stages.size>0||!!libOn,few=narrowed()||staged&&sites.filter(keep).length<45,near=few?0:staged?.22:1
  siteOrder=siteOrder||[...siteList_].sort((a,b)=>a.site.s-b.site.s||(rankOf[a.site.kind]||0)-(rankOf[b.site.kind]||0))
  let busy=occupied.map(([l,r,y])=>[l-2,y-13,r+2,y+13]).concat(marks.map(m=>m.slice(0,4)),hits.filter(h=>h[2]-h[1]<16).map(([,l,r,y])=>[l,y-7,r,y+7]),underControls())
  let clear=(l,t,r,b)=>l>2&&r<W-2&&t>2&&b<H-2&&!busy.some(q=>l<q[2]&&r>q[0]&&t<q[3]&&b>q[1])
  let claim=(l,t,r,b,o)=>{busy.push([l,t,r,b]);marks.push([l,t,r,b,o])}
  for(let o of [...siteOrder.filter(hot),...siteOrder.filter(o=>!hot(o))]){
   let v=o.site,on=hot(o),main=o===selected||step===v.id&&!selected
-  if(v.far||!on&&(!showSites||only||!keep(v)||v.list&&!staged||s<(v.s||3)*(compact.matches?1.15:1)*near||s>(v.max||2600)))continue
+  if(v.far||!on&&(!showSites||only||!siteShown(v)||v.list&&!staged||s<(v.s||3)*(compact.matches?1.15:1)*near||s>(v.max||2600)))continue
   if(on&&v.max&&s>v.max*3)continue
   let roof=v.kind==='plan'&&v.p==='Temple'?seen.get('JRS-PLATFORM')?.properties.height_est_m||0:0,[x,y]=viewPoint(o.centre,roof)
   if(x<-60||y<-60||x>W+60||y>H+60||!main&&lost(o.centre,roof))continue
@@ -227,7 +227,7 @@ function drawSites(s,occupied){
   if(main){c.fillStyle='#903e20';c.beginPath();c.roundRect(a-w/2,b-12,w,24,5);c.fill()}
   label(v.n,a,b+4.5,font,quiet?'#e4eee0':v.kind==='area'?'#ffeec2':'#fff9e9');claim(a-w/2,b-11,a+w/2,b+11,o)
  }
- if(showRoads&&s>=16&&s<330)for(let r of roads){
+ if(showRoads&&!narrowed()&&s>=16&&s<330)for(let r of roads){
   if(!r[1])continue
   let t=r[1]+' · approximate';c.font='italic 600 12px Georgia';let w=c.measureText(t).width+10
   for(let f of [.5,.36,.64,.24,.78]){let q=r.line[Math.floor(r.line.length*f)],[x,y]=viewPoint(q);if(lost(q)||!clear(x-w/2,y-24,x+w/2,y-4))continue;label(t,x,y-9,'italic 600 12px Georgia','#ffe9b4');busy.push([x-w/2,y-24,x+w/2,y-4]);break}

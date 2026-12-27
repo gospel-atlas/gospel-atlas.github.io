@@ -348,3 +348,7 @@ header strong,header nav button{white-space:nowrap}
 .float #north{display:grid;place-items:center;height:37px;padding:0}
 #north svg{width:23px;height:23px;transition:none}#north .n{fill:#b3391f}#north .s{fill:#8d9389}
 @media(max-width:900px),(pointer:coarse) and (max-height:550px){#map .float #north{order:-3;height:44px;margin-bottom:9px}}
+.stepAll{display:none}.onstep .stepAll{display:inline-block}
+.stepview #layers2>:not(.stepAll),.stepview #layers>:not(.stepAll),.stepview #key span+span{display:none}
+.wide #layers2 .stepAll{box-shadow:0 1px 5px #0003}
+aside .loc button{margin:0 0 0 12px;vertical-align:baseline}#leg[hidden],#stepSources[hidden]{display:none}

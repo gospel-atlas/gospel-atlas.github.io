@@ -4,7 +4,7 @@ const homeInk=Object.fromEntries(Object.entries({dark:'#94704b',light:'#b89a71',
 function triangles(q){
  let left=q.map((_,n)=>n),out=[],cross=(a,b,d)=>(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0])
  let way=Math.sign(q.reduce((v,[x,y],n)=>{let [a,b]=q[(n+1)%q.length];return v+x*b-a*y},0))||1
- for(let guard=0;left.length>3&&guard<40;guard++){
+ for(let guard=0;left.length>3&&guard<q.length+40;guard++){
   let n=left.findIndex((m,n)=>{let a=q[left[(n+left.length-1)%left.length]],b=q[m],d=q[left[(n+1)%left.length]];return cross(a,b,d)*way>0&&!left.some(o=>q[o]!==a&&q[o]!==b&&q[o]!==d&&cross(a,b,q[o])*way>=0&&cross(b,d,q[o])*way>=0&&cross(d,a,q[o])*way>=0)})
   if(n<0)break
   out.push(left[(n+left.length-1)%left.length],left[n],left[(n+1)%left.length]);left.splice(n,1)
@@ -14,27 +14,25 @@ function triangles(q){
 }
 let homeStamp=0
 const fleckLimit=()=>Math.max(1600,screen.width||0,screen.height||0)
+function seat(o){
+ let court=free()&&padAt(...o.centre);if(court?.court)return {base:court.level,foot:court.level-1}
+ let z=o.points.map(([x,y])=>free()?bare(x,y):elev(x,y)),lo=Math.min(...z),hi=Math.max(...z);return {base:hi-.35*(hi-lo),foot:lo-4}
+}
+const roofSpot=(o,v=o.centre)=>viewPoint(v,o.properties.height_est_m||0,free()&&o.properties.height_est_m?seat(o).base:undefined)
+const sunny=([nx,ny],a,b)=>{let t=(1+nx*.585+ny*.81)/2,A=rgba4(a),B=rgba4(b);return ['',...A.slice(0,3).map((v,n)=>Math.round(v+(B[n]-v)*t)),255]}
 function homeKit(o){
  let p=o.properties,q=o.points.slice(0,-1),n=q.length,t=p.height_est_m||0,up=t/1000,off=Math.min(18,t||4)/1000
  let r=rng([...o.id].reduce((v,ch)=>v*17+ch.charCodeAt(0)|0,0),17),stall=p.kind==='stall'
  let roof=stall?stallTints[Math.floor(r()*4)]:(p.place==='Capernaum'?basalts:roofTints)[Math.floor(r()*5)]
- let z=q.map(([x,y])=>elev(x,y)/1000),[cx,cy]=o.centre,zc=elev(cx,cy)/1000,tri=triangles(q)
+ let z=q.map(([x,y])=>elev(x,y)/1000),[cx,cy]=o.centre,tri=triangles(q),low=Math.min(...z),high=Math.max(...z),base=high-.35*(high-low),foot=low-.004
  let area=0;for(let i=0;i<n;i++){let [x,y]=q[i],[a,b]=q[(i+1)%n];area+=x*b-a*y}
  let way=area>0?1:-1,inn=q.map(([x,y],i)=>{let [a,b]=q[(i+1)%n],dx=a-x,dy=b-y,l=Math.hypot(dx,dy)||1;return [-dy/l*way,dx/l*way]})
- let zAt=(x,y)=>{
-  for(let m=0;m<tri.length;m+=3){
-   let a=tri[m],b=tri[m+1],d=tri[m+2],[x1,y1]=q[a],[x2,y2]=q[b],[x3,y3]=q[d],det=(y2-y3)*(x1-x3)+(x3-x2)*(y1-y3);if(!det)continue
-   let u=((y2-y3)*(x-x3)+(x3-x2)*(y-y3))/det,v=((y3-y1)*(x-x3)+(x1-x3)*(y-y3))/det,w=1-u-v
-   if(u>=-1e-4&&v>=-1e-4&&w>=-1e-4)return u*z[a]+v*z[b]+w*z[d]
-  }
-  return zc
- }
  let [left,top,right,bottom]=o.box,w=right-left,h=bottom-top
  let lodEdge=Math.max(15/w,12/h),edge=[],sun=[-.00036,-.00036],bandOf=i=>{let d=inn[i][0]*sun[0]+inn[i][1]*sun[1];return d>1e-7?[Math.max(0,d-.000275),d+.000275]:null}
  for(let i=0;i<n;i++){
   let me=bandOf(i);if(!me)continue
   let j=(i+1)%n,prev=bandOf((i+n-1)%n)||[0,0],next=bandOf(j)||[0,0],np=inn[(i+n-1)%n],nn=inn[j],ni=inn[i]
-  let at=(v,d,nb,e)=>{let x=v[0]+ni[0]*d+nb[0]*e,y=v[1]+ni[1]*d+nb[1]*e;return [x,y,zAt(x,y)+up]}
+  let at=(v,d,nb,e)=>{let x=v[0]+ni[0]*d+nb[0]*e,y=v[1]+ni[1]*d+nb[1]*e;return [x,y,base+up]}
   edge.push([at(q[i],me[0],np,prev[0]),at(q[j],me[0],nn,next[0]),at(q[j],me[1],nn,next[1]),at(q[i],me[1],np,prev[1])])
  }
  let turn=(p.axis_true_deg-90)*rad,co=Math.cos(turn),si=Math.sin(turn),into=([x,y])=>[(x-cx)*co+(y-cy)*si,-(x-cx)*si+(y-cy)*co],out=(x,y)=>[cx+x*co-y*si,cy+x*si+y*co]
@@ -44,14 +42,14 @@ function homeKit(o){
  let put=(x,y,a,b,paint,lod)=>{x+=.0007;y+=.0007
   for(let [l,t,r2,b2] of cells){
    let x0=Math.max(x,l),y0=Math.max(y,t),x1=Math.min(x+a,r2),y1=Math.min(y+b,b2);if(x1-x0<1e-6||y1-y0<1e-6)continue
-   fine.push({paint,lod,pts:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([u,v])=>{let [X,Y]=out(u,v);return [X,Y,zAt(X,Y)+up]})})
+   fine.push({paint,lod,pts:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([u,v])=>{let [X,Y]=out(u,v);return [X,Y,base+up]})})
   }}
  if(stall){for(let m=-2;m<2;m+=.74)put(m/1000,-.004,.0003,.008,'stripe',lodFine)}
  else{
   put(-w*.26,-h*.29,w*.19,h*.17,'open',lodFine);put(w*.15,h*.12,.001,.00135,'door',lodFine);put(w*.15,h*.12,.0008,.00079,'sill',lodFine)
   let show=lodFleck<=fleckLimit();for(let j=0;j<11;j++){let x=(r()-.5)*w,y=(r()-.5)*h;if(show)put(x,y,w*.12,h*.07,j%2?'fleckLight':'fleckDark',lodFleck)}
  }
- return {o,q,z,n,up,off,tri,inn,roof,rgb:rgba4(roof),dark:q.map(([x,y],i)=>{let [a,b]=q[(i+1)%n];return (a-x)*(b-y)>0}),edge,lodEdge,fine}
+ return {o,q,z,n,base,foot,up,off,tri,inn,roof,rgb:rgba4(roof),dark:inn.map(([x,y])=>x*.585+y*.81<0),edge,lodEdge,fine}
 }
 const homeTowns=new Map()
 function homeTown(k){
@@ -102,14 +100,14 @@ const homePlate=(()=>{
   }
   let count=0
   for(let k of kits){
-   let R=k.q.map(([a,b],i)=>px(a,b,k.z[i]+k.up)),G=sl&&k.up?k.q.map(([a,b],i)=>px(a,b,k.z[i])):null,sx=k.off*s*.52,sy=k.off*s*.72
+   let R=k.q.map(([a,b])=>px(a,b,k.base+k.up)),G=sl&&k.up?k.q.map(([a,b],i)=>px(a,b,k.z[i])):null,sx=k.off*s*.52,sy=k.off*s*.72
    let l=1/0,t=1/0,r=-1/0,bt=-1/0;for(let [a,b] of G?R.concat(G):R){l=Math.min(l,a);t=Math.min(t,b);r=Math.max(r,a);bt=Math.max(bt,b)}
    r+=sx;bt+=sy
    if(r<-mx||bt<-my||l>W+mx||t>H+my)continue
    if(band&&sl&&band.boxes.some(q=>l<q[2]&&r>q[0]&&t<q[3]&&bt>q[1]))flush()
    band=band||open();band.boxes.push([l,t,r,bt])
    if(G)for(let i=0;i<k.n;i++){let j=(i+1)%k.n;add(path(band,k.dark[i]?'dark':'light'),[G[i],G[j],R[j],R[i]])}
-   add(path(band,'shadow'),R.map(([a,b])=>[a+sx,b+sy]));add(path(band,k.roof),R);add(path(band,'rim'),R)
+   add(path(band,'shadow'),(G||R).map(([a,b])=>[a+sx,b+sy]));add(path(band,k.roof),R);add(path(band,'rim'),R)
    if(s>=k.lodEdge)for(let e of k.edge)add(path(band,'edge'),e.map(v=>px(...v)))
    for(let d of k.fine)if(s>=d.lod)add(path(band,d.paint),d.pts.map(v=>px(...v)))
    if(++count%16===0&&performance.now()-began>5){if(sl)flush();settle(el);yield;began=performance.now()}
@@ -206,12 +204,12 @@ gl_FragColor=vec4(mix(col,vec3(.863,.851,.800),haze),1.);}`)
   at.p=gl.getAttribLocation(program,'p')
   gl.useProgram(program);gl.uniform1i(at.art,0);gl.uniform1i(at.form,1)
   village=link(`precision highp float;
-attribute vec4 p,tint;attribute vec2 push,aux;uniform vec2 shift,hair;uniform float scale;${see}varying lowp vec4 ink;
+attribute vec4 p,tint;attribute vec2 push,aux;uniform vec2 shift,hair,pull;uniform float scale;${see}varying lowp vec4 ink;
 void main(){float lay=floor(aux.y/16.),rim=aux.y-lay*16.;vec2 d=p.xy+shift;
 d+=push*2.*hair.x*max(.2,1.+(d.x*pose.w-d.y*pose.z)*pose.y/face.x);
 float a=tint.a*step(aux.x*16.,scale)*mix(1.,hair.y,rim);ink=vec4(tint.rgb*a,a);
-gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}`,'varying lowp vec4 ink;void main(){if(ink.a<.004)discard;gl_FragColor=ink;}')
-  for(let n of ['shift','pose','face','zone','scale','hair'])vat[n]=gl.getUniformLocation(village,n)
+gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,pull.x+lay*pull.y);}`,'varying lowp vec4 ink;void main(){if(ink.a<.004)discard;gl_FragColor=ink;}')
+  for(let n of ['shift','pose','face','zone','scale','hair','pull'])vat[n]=gl.getUniformLocation(village,n)
   for(let n of ['p','tint','push','aux'])vat[n]=gl.getAttribLocation(village,n)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
   wrap=gl.getExtension('EXT_texture_filter_anisotropic');crisp=wrap&&!plain?Math.min(4,gl.getParameter(wrap.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -219,7 +217,7 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
   for(let j=0;j<RING-1;j++)for(let i=0;i<RING-1;i++){let a=j*RING+i;o.set([a,a+1,a+RING,a+1,a+RING+1,a+RING],n);n+=6}
   order=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,order);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,o,gl.STATIC_DRAW)
   job=homeJob=null;tiles.clear();shown=[];working=true;drawn='';dirty=true
-  for(let t of homeTowns.values())t.gl=null
+  for(let t of [...homeTowns.values(),...works()])t.gl=null
  }
  function start(){
   tried=true
@@ -258,6 +256,10 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
    let mid=new Float32Array(w*m),bend=f=>[(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6];H=new Float32Array(w*w)
    for(let i=0;i<w;i++){let a=a0+i/r-i0-1,f=Math.floor(a),[p,q2,s,u]=bend(a-f);for(let j=0;j<m;j++){let o=j*m+f;mid[j*w+i]=S[o]*p+S[o+1]*q2+S[o+2]*s+S[o+3]*u}}
    for(let j=0;j<w;j++){let b=b0+j/r-j0-1,f=Math.floor(b),[p,q2,s,u]=bend(b-f);for(let i=0;i<w;i++){let o=f*w+i;H[j*w+i]=mid[o]*p+mid[o+w]*q2+mid[o+2*w]*s+mid[o+3*w]*u}}
+  }
+  let unit=t.side/n;if(unit<.07)for(let pad of pads){
+   let m=pad.court?0:BANK,box=[pad.box[0]-m,pad.box[1]-m,pad.box[2]+m,pad.box[3]+m],i0=Math.max(0,Math.floor((box[0]-t.left)/unit)+M),i1=Math.min(w-1,Math.ceil((box[2]-t.left)/unit)+M),j0=Math.max(0,Math.floor((box[1]-t.top)/unit)+M),j1=Math.min(w-1,Math.ceil((box[3]-t.top)/unit)+M)
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){let o=j*w+i,g=graded(pad,t.left+(i-M+.5)*unit,t.top+(j-M+.5)*unit,H[o]);H[o]=pad.court&&g!==H[o]?Math.min(H[o],pad.level-1.5):g}
   }
   yield
   let form=new Uint8Array(n*n*4),d=8*t.side*1000/n,fold=v=>{v/=2;v=v<0?-Math.sqrt(Math.min(1,-v)):Math.sqrt(Math.min(1,v));return 128+v*127},lo=1e9,hi=-1e9,o=0
@@ -362,7 +364,7 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
     }
     if(!job.gen.next().done)continue
     let {t,kind}=job;job=null;dirty=did=true
-    if(task(t))wish.unshift([0,t])
+    let more=task(t);if(more)more==='fields'?wish.push([4,t]):wish.unshift([0,t])
     if(kind==='land'&&t.lack)fetchSquares([...t.lack,...haul.list])
    }
   }catch(e){fail(e);return draw()}
@@ -377,7 +379,7 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
   let dpr=Math.min(2,devicePixelRatio||1),vw=Math.round(W*dpr),vh=Math.round(H*dpr)
   if(view.width!==vw||view.height!==vh){view.width=vw;view.height=vh;dirty=true}
   if(!overview){gl.viewport(0,0,vw,vh);gl.clearColor(217/255,200/255,166/255,1);gl.clear(gl.COLOR_BUFFER_BIT);return}
-  let [x,y,s]=cam,homesOn=showInfill&&contexts.length>0&&s>=38,now=[x,y,s,slope,turn,datum,homesOn?homesDue()+':'+homeSeq+':'+(s>=480):''].join()
+  let [x,y,s]=cam,built=s>=38,now=[x,y,s,slope,turn,datum,built?homesDue()+':'+homeSeq+':'+(s>=480):''].join()
   if(now!==drawn||dirty||wish.length===0)shown=pick()
   queue(shown)
   if(now===drawn&&!dirty)return
@@ -401,37 +403,147 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
    let u=instead(t);if(!u)continue
    let k=2**(t.z-u.z),l=t.x/k-u.x,a=t.y/k-u.y;u.used=age;lay(u,l,a,l+1/k,a+1/k)
   }
-  if(homesOn)homesOnTop(zone)
+  if(built)homesOnTop(zone)
  }
  const LAY=24
+ function pen(){
+  let room=6000,raw,f,u,b,n=0,open=()=>{f=new Float32Array(raw);u=new Uint8Array(raw);b=new Int8Array(raw)}
+  raw=new ArrayBuffer(room*LAY);open()
+  let v=(x,y,z,up,paint,lay,lod=0,px=0,py=0,hair=0)=>{
+   if(n===room){let old=u;room*=2;raw=new ArrayBuffer(room*LAY);open();u.set(old)}
+   f[n*6]=x;f[n*6+1]=y;f[n*6+2]=z;f[n*6+3]=up;let m=n*LAY+16;u[m]=paint[1];u[m+1]=paint[2];u[m+2]=paint[3];u[m+3]=paint[4];b[m+4]=Math.round(px*63.5);b[m+5]=Math.round(py*63.5);u[m+6]=Math.min(255,Math.ceil(lod/16));u[m+7]=lay*16+hair;n++
+  }
+  let quad=(a,b2,c2,d,paint,lay,lod)=>{for(let p of [a,b2,c2,a,c2,d])v(p[0],p[1],p[2],p[3],paint,lay,lod)}
+  let wall=(a,b2,base,up,foot,paint,lay=1)=>{let low=paint.map((k,i)=>i&&i<4?Math.round(k*.72):k),A=[a[0],a[1],base,up,paint,lay],B=[b2[0],b2[1],base,up,paint,lay],C=[b2[0],b2[1],foot,0,low,lay],D=[a[0],a[1],foot,0,low,lay];for(let p of [D,C,B,D,B,A])v(...p)}
+  return {v,quad,wall,get n(){return n},send(t,solid){
+   let points=t.gl?.points||gl.createBuffer()
+   gl.bindBuffer(gl.ARRAY_BUFFER,points);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw,0,n*LAY),gl.STATIC_DRAW)
+   t.gl={points,count:solid??n,all:n,stamp:t.due};homeSeq++
+  }}
+ }
  function* pack(town){
   for(let w=kitWork(town);!w.next().done;)yield
-  let kits=town.kits,max=0;for(let k of kits)max+=k.n*12+k.tri.length*2+k.edge.length*6+k.fine.length*6
-  let raw=new ArrayBuffer(max*LAY),f=new Float32Array(raw),u=new Uint8Array(raw),b=new Int8Array(raw),n=0
-  let v=(x,y,z,up,paint,lay,lod=0,px=0,py=0,hair=0)=>{f[n*6]=x;f[n*6+1]=y;f[n*6+2]=z;f[n*6+3]=up;let m=n*LAY+16;u[m]=paint[1];u[m+1]=paint[2];u[m+2]=paint[3];u[m+3]=paint[4];b[m+4]=Math.round(px*63.5);b[m+5]=Math.round(py*63.5);u[m+6]=Math.min(255,Math.ceil(lod/16));u[m+7]=lay*16+hair;n++}
-  let quad=(a,b2,c2,d,paint,lay,lod)=>{for(let p of [a,b2,c2,a,c2,d])v(p[0],p[1],p[2],p[3],paint,lay,lod)}
+  let kits=town.kits,p=pen(),{v,quad,wall}=p
   for(let i=0;i<kits.length;i++){
-   let k=kits[i],{q,z,n:m,up,inn}=k,ox=k.off*.52,oy=k.off*.72,roof=[0,...k.rgb],rim=homeInk.rim
-   for(let e=0;e<m;e++){let j=(e+1)%m;quad([q[e][0],q[e][1],z[e],0],[q[j][0],q[j][1],z[j],0],[q[j][0],q[j][1],z[j],up],[q[e][0],q[e][1],z[e],up],k.dark[e]?homeInk.dark:homeInk.light,1)}
-   for(let t of k.tri)v(q[t][0]+ox,q[t][1]+oy,z[t],0,homeInk.shadow,0)
-   for(let t of k.tri)v(q[t][0],q[t][1],z[t],up,roof,2)
+   let k=kits[i],{q,base,foot,n:m,up,inn}=k,roof=[0,...k.rgb],rim=homeInk.rim
+   for(let e=0;e<m;e++)wall(q[e],q[(e+1)%m],base,up,foot,sunny(inn[e],'#8d6a46','#c1a57b'))
+   for(let t of k.tri)v(q[t][0],q[t][1],base,up,roof,2)
    for(let e=0;e<m;e++){
-    let j=(e+1)%m,pe=(e+m-1)%m,ax=inn[pe][0]+inn[e][0],ay=inn[pe][1]+inn[e][1],bx=inn[e][0]+inn[j][0],by=inn[e][1]+inn[j][1],A=[q[e][0],q[e][1],z[e],up],B=[q[j][0],q[j][1],z[j],up]
+    let j=(e+1)%m,pe=(e+m-1)%m,ax=inn[pe][0]+inn[e][0],ay=inn[pe][1]+inn[e][1],bx=inn[e][0]+inn[j][0],by=inn[e][1]+inn[j][1],A=[q[e][0],q[e][1],base,up],B=[q[j][0],q[j][1],base,up]
     v(...A,rim,3,0,0,0,1);v(...B,rim,3,0,0,0,1);v(...B,rim,3,0,bx,by,1);v(...A,rim,3,0,0,0,1);v(...B,rim,3,0,bx,by,1);v(...A,rim,3,0,ax,ay,1)
    }
-   for(let e of k.edge)quad(...e.map(p=>[p[0],p[1],p[2]-up,up]),homeInk.edge,4,k.lodEdge)
+   for(let e of k.edge)quad(...e.map(p=>[p[0],p[1],base,up]),homeInk.edge,4,k.lodEdge)
    if(i%40===39)yield
   }
-  let solid=n
-  for(let i=0;i<kits.length;i++){for(let d of kits[i].fine)if(d.lod<=4080)quad(...d.pts.map(p=>[p[0],p[1],p[2]-kits[i].up,kits[i].up]),homeInk[d.paint],5,d.lod);if(i%80===79)yield}
-  let points=town.gl?.points||gl.createBuffer()
-  gl.bindBuffer(gl.ARRAY_BUFFER,points);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw,0,n*LAY),gl.STATIC_DRAW)
-  town.gl={points,count:solid,all:n,stamp:town.due};homeSeq++
+  let solid=p.n
+  for(let i=0;i<kits.length;i++){for(let d of kits[i].fine)if(d.lod<=4080)quad(...d.pts.map(p=>[p[0],p[1],kits[i].base,kits[i].up]),homeInk[d.paint],5,d.lod);if(i%80===79)yield}
+  p.send(town,solid)
+ }
+ let workList=null
+ function works(){
+  if(workList||!references.length)return workList||[]
+  let groups=new Map(),add=(k,o,make,sites)=>{let t=groups.get(k);if(!t)groups.set(k,t={k,box:[1/0,1/0,-1/0,-1/0],list:[],stamp:-1,due:1,gl:null,used:0,make,sites});t.list.push(o);let [a,b,d,e]=o.box;t.box=[Math.min(t.box[0],a),Math.min(t.box[1],b),Math.max(t.box[2],d),Math.max(t.box[3],e)]}
+  for(let o of references)if(o.properties.height_est_m||levels[o.id]?.[1])add('='+o.id.slice(0,3),o,raiseWorks)
+  let line=jer.wall.flatMap(w=>w[0]);add('=walls',{box:bounds(line)},raiseWalls,true)
+  return workList=[...groups.values()]
+ }
+ const stock=()=>[...works().filter(t=>!t.sites||showSites),...(showInfill&&contexts.length?homePlaces():[])]
+ const ink=(h,a=255)=>['',...rgba4(h).slice(0,3),a]
+ const inward=q=>{let area=0,n=q.length;for(let i=0;i<n;i++){let [x,y]=q[i],[a,b]=q[(i+1)%n];area+=x*b-a*y}let way=area>0?1:-1;return q.map(([x,y],i)=>{let [a,b]=q[(i+1)%n],l=Math.hypot(a-x,b-y)||1;return [-(b-y)/l*way,(a-x)/l*way]})}
+ function outline(p,q,inn,z,up,paint,lay,dash){
+  q.forEach((A,e)=>{
+   let B=q[(e+1)%q.length],l=len(A,B),[nx,ny]=inn[e],at=t=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t],n=dash?Math.max(1,Math.round(l/dash)):1
+   for(let i=0;i<n;i++){let a=at(i/n),b=at(dash?(i+.62)/n:1);for(let [v,k] of [[a,0],[b,0],[b,1],[a,0],[b,1],[a,1]])p.v(v[0],v[1],z,up,paint,lay,112,nx*k*2,ny*k*2)}
+  })
+ }
+ function clipped(poly,hull){
+  let inn=inward(hull),out=poly
+  hull.forEach((A,e)=>{let [nx,ny]=inn[e],side=v=>(v[0]-A[0])*nx+(v[1]-A[1])*ny,next=[];out.forEach((v,i)=>{let w=out[(i+1)%out.length],a=side(v),b=side(w);if(a>=0)next.push(v);if(a*b<0){let t=a/(a-b);next.push([v[0]+(w[0]-v[0])*t,v[1]+(w[1]-v[1])*t])}});out=next})
+  return out
+ }
+ function hullOf(points){
+  let a=points.slice().sort((p,q)=>p[0]-q[0]||p[1]-q[1]),half=list=>{let o=[];for(let v of list){while(o.length>1&&(o[o.length-1][0]-o[o.length-2][0])*(v[1]-o[o.length-2][1])-(o[o.length-1][1]-o[o.length-2][1])*(v[0]-o[o.length-2][0])<=0)o.pop();o.push(v)}o.pop();return o}
+  return [...half(a),...half(a.reverse())]
+ }
+ function* raiseWorks(t){
+  let p=pen(),{v,quad,wall}=p
+  let court=t.list.find(o=>levels[o.id]?.[1])
+  if(court){pave(p,court,t.list);yield}
+  for(let o of t.list){
+   if(o===court)continue
+   let {base,foot}=seat(o),kind=o.properties.kind,up=o.properties.height_est_m/1000,q=o.points.slice(0,-1),inn=inward(q),on=court&&padAt(...o.centre)?6:0;base/=1000;foot/=1000
+   let grand=kind==='sanctuary'||kind==='palace'||kind==='portico',[dark,light]=kind==='sanctuary'?['#a98a5c','#eadbb4']:['#94704b','#cdb185']
+   q.forEach((a,e)=>wall(a,q[(e+1)%q.length],base,up,foot,sunny(inn[e],dark,light),on+1))
+   for(let k of triangles(q))v(q[k][0],q[k][1],base,up,ink(kind==='sanctuary'?'#fff2cb':'#e7d1a5'),on+2)
+   let [O,A,,D]=q;if(len(O,D)>len(O,A))[A,D]=[D,A]
+   let L=len(O,A)*1000,B=len(O,D)*1000,at=(a,b)=>[O[0]+(A[0]-O[0])*a+(D[0]-O[0])*b,O[1]+(A[1]-O[1])*a+(D[1]-O[1])*b,base,up],rect=(a,b,d,e,paint,lay,lod)=>quad(at(a,b),at(d,b),at(d,e),at(a,e),paint,on+lay,lod)
+   if(kind==='sanctuary'){
+    for(let k=3.5;k<L;k+=3.5)rect(k/L,0,(k+.3)/L,1,ink('#735435',70),3,560);for(let k=3.5;k<B;k+=3.5)rect(0,k/B,1,(k+.3)/B,ink('#735435',70),3,560)
+    rect(.22,.23,.78,.77,ink('#a47830'),4);rect(.26,.27,.74,.73,ink('#f9e2aa'),5)
+   }else if(kind==='portico'){
+    let e=Math.min(.42,14/B);rect(0,.5-e,1,.5+e,ink('#c5a77a'),3);for(let k=3;k<L-3;k+=5)for(let b of [.5-e,.5+e-2/B])rect(k/L,b,(k+2)/L,b+2/B,ink('#f6e4bf'),4,240)
+   }else if(kind==='palace'||kind==='hall'||o.id==='JRS-MANSION'){
+    rect(.16,.16,.84,.84,ink('#b68e5c'),3);rect(.23,.23,.77,.77,ink('#e2c79b'),4);for(let k=-3;k<=3;k++)for(let b of [.2,.8])rect(.5+k*.09-.6/L,b-.6/B,.5+k*.09+.6/L,b+.6/B,ink('#fff0c6'),5,320)
+   }else{rect(.24,.21,.43,.38,homeInk.open,3,240);rect(.65,.62,.65+1/L,.62+1.4/B,homeInk.door,4,600)}
+   outline(p,q,inn,base,up,ink(o.properties.geometry_status==='mapped'?'#124e4b':'#914620'),on+6,grand?.0085:Math.min(.0045,len(O,A)/4))
+   yield
+  }
+  p.send(t)
+ }
+ function pave(p,o,list){
+  let {v,quad,wall}=p,q=o.points.slice(0,-1),inn=inward(q),z=levels[o.id][0]/1000,n=q.length,tri=triangles(q),[cx,cy]=o.centre
+  q.forEach((a,e)=>{
+   let b=q[(e+1)%n],l=len(a,b),parts=Math.max(1,Math.ceil(l/.02)),at=k=>[a[0]+(b[0]-a[0])*k/parts,a[1]+(b[1]-a[1])*k/parts],paint=sunny(inn[e],'#a08054','#dcc698')
+   for(let k=0;k<parts;k++){let A=at(k),B=at(k+1),foot=Math.min(bare(...A),bare(...B),z*1000)/1000-.006;wall(A,B,z,0,foot,paint,0)
+    for(let h=.005;h<.04&&z-h>foot;h+=.005)quad([...A,z-h,0],[...B,z-h,0],[...B,z-h-.0005,0],[...A,z-h-.0005,0],ink('#6f5432',90),1,420)}
+  })
+  for(let k of tri)v(q[k][0],q[k][1],z,0,ink('#dfceaa'),0)
+  for(let way of [-.16,-.16+Math.PI/2]){
+   let c=Math.cos(way),s=Math.sin(way),off=q.map(([x,y])=>-(x-cx)*s+(y-cy)*c),end=Math.max(...off)
+   for(let d=Math.min(...off)+.0035;d<end;d+=.007){
+    let cuts=[];q.forEach(([x,y],i)=>{let [a,b]=q[(i+1)%n],m=off[i]-d,w=off[(i+1)%n]-d;if((m<0)!==(w<0)){let k=m/(m-w);cuts.push((x+(a-x)*k-cx)*c+(y+(b-y)*k-cy)*s)}})
+    cuts.sort((a,b)=>a-b);let at=(u,e)=>[cx+u*c-(d+e)*s,cy+u*s+(d+e)*c,z,0];for(let k=0;k+1<cuts.length;k+=2)quad(at(cuts[k],0),at(cuts[k+1],0),at(cuts[k+1],.0003),at(cuts[k],.0003),ink('#735435',64),1,560)
+   }
+  }
+  for(let size of [.974,.924]){
+   let loop=q.map(([x,y])=>[cx+(x-cx)*size,cy+(y-cy)*size]),band=(w,paint,lay)=>loop.forEach((a,e)=>{let b=loop[(e+1)%n],f=(e+n-1)%n,g=(e+1)%n,m=(i,j)=>{let x=inn[i][0]+inn[j][0],y=inn[i][1]+inn[j][1],k=Math.max(.5,(x*x+y*y)/2);return [x/k*w/2,y/k*w/2]},[ax,ay]=m(f,e),[bx,by]=m(e,g);quad([a[0]-ax,a[1]-ay,z,0],[b[0]-bx,b[1]-by,z,0],[b[0]+bx,b[1]+by,z,0],[a[0]+ax,a[1]+ay,z,0],paint,lay)})
+   band(.009,ink('#715334'),2);band(.006,ink('#f1dbaf'),3)
+   let gone=0;loop.forEach((a,e)=>{let b=loop[(e+1)%n],l=len(a,b),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l,[nx,ny]=inn[e],d=(Math.ceil(gone/.0055)*.0055)-gone;for(;d<l-.0015;d+=.0055){let at=(k,w)=>[a[0]+ux*(d+k)+nx*w,a[1]+uy*(d+k)+ny*w,z,0];quad(at(0,-.002),at(.0015,-.002),at(.0015,.002),at(0,.002),ink('#99794e'),4,200)}gone+=l})
+  }
+  for(let b of list)if(b!==o&&padAt(...b.centre)){
+   let d=Math.min(18,b.properties.height_est_m)/1000,foot=b.points.slice(0,-1),hull=hullOf([...foot,...foot.map(([x,y])=>[x+d*.52*1.4,y+d*.72*1.4])]),part=clipped(q,hull);if(part.length>2)for(let k of triangles(part))v(part[k][0],part[k][1],z,0,ink('#2c1d10',118),5)
+  }
+  outline(p,q,inn,z,0,ink('#124e4b'),6)
+ }
+ function* raiseWalls(t){
+  let p=pen(),{v,quad,wall}=p
+  for(let [line,solid] of jer.wall){
+   if(!solid)continue
+   let way=[line[0]];for(let k=1;k<line.length;k++){let a=line[k-1],b=line[k],n=Math.max(1,Math.ceil(len(a,b)/.009));for(let i=1;i<=n;i++)way.push([a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n])}
+   let raw=way.map(w=>bare(...w)),z=raw.map((_,i)=>{let a=raw.slice(Math.max(0,i-2),i+3);return a.reduce((s,k)=>s+k)/a.length/1000}),up=.009,half=.0027
+   let side=way.map((_,i)=>{let a=way[Math.max(0,i-1)],b=way[Math.min(way.length-1,i+1)],l=len(a,b)||1;return [-(b[1]-a[1])/l,(b[0]-a[0])/l]}),at=(i,k)=>[way[i][0]+side[i][0]*half*k,way[i][1]+side[i][1]*half*k]
+   let face=(a,b,za,zb,n)=>{let paint=sunny(n,'#94744a','#d6bd8c'),low=paint.map((k,i)=>i&&i<4?Math.round(k*.72):k);for(let [q,h,w,c] of [[a,za-.014,0,low],[b,zb-.014,0,low],[b,zb,up,paint],[a,za-.014,0,low],[b,zb,up,paint],[a,za,up,paint]])v(q[0],q[1],h,w,c,1)}
+   for(let i=0;i+1<way.length;i++){
+    let a=at(i,-1),b=at(i+1,-1),d=at(i+1,1),e=at(i,1),n=side[i]
+    face(a,b,z[i],z[i+1],n);face(d,e,z[i+1],z[i],[-n[0],-n[1]])
+    quad([...a,z[i],up],[...b,z[i+1],up],[...d,z[i+1],up],[...e,z[i],up],ink('#f0dcae'),2)
+    for(let k of [-1,1]){let A=[...at(i,k),z[i],up],B=[...at(i+1,k),z[i+1],up],c=ink('#5d4526'),[x,y]=[-n[0]*k*1.3,-n[1]*k*1.3];v(...A,c,4);v(...B,c,4);v(...B,c,4,0,x,y);v(...A,c,4);v(...B,c,4,0,x,y);v(...A,c,4,0,x,y)}
+   }
+   let m=way.length-1,ux=[side[0][1],-side[0][0]],uz=[-side[m][1],side[m][0]]
+   face(at(0,1),at(0,-1),z[0],z[0],[-ux[0],-ux[1]]);face(at(m,-1),at(m,1),z[m],z[m],[-uz[0],-uz[1]]);yield
+  }
+  let o=seen.get('JRS-PLATFORM');if(o){
+   let h=levels[o.id][0]/1000,a=project(31.77935,35.23675),b=project(31.77695,35.23713),l=len(a,b),n=[-(b[1]-a[1])/l,(b[0]-a[0])/l],box=[[a,-1],[b,-1],[b,1],[a,1]].map(([w,k])=>[w[0]+n[0]*.0065*k,w[1]+n[1]*.0065*k])
+   quad(...box.map(w=>[...w,h,0]),ink('#8a5a2a',112),5,430);outline(p,box,inward(box),h,0,ink('#fff0c4'),6,.009)
+   for(let w of [[31.77620,35.23737],[31.77582,35.23477]]){let [x,y]=project(...w),q=[[x-.011,y-.010],[x+.011,y-.010],[x+.011,y+.010],[x-.011,y+.010]];outline(p,q,inward(q),h,0,ink('#5a2410'),6);outline(p,q,inward(q),h,0,ink('#ffd9a0'),7,.0045)}
+  }
+  p.send(t)
  }
  const meets=(t,[x,y,s])=>{let [a,b,d,e]=t.box,r=Math.hypot(W,H)/2/s*(1+slope*2)+.1;return a<x+r&&d>x-r&&b<y+r&&e>y-r}
  function trim(){
-  let live=[...homeTowns.values()].filter(t=>t.gl).sort((a,b)=>b.used-a.used)
-  for(let t of live.slice(compact.matches?6:99)){gl.deleteBuffer(t.gl.points);t.gl=null;t.kits=[];t.stamp=-1;homeSeq++}
+  if(!compact.matches)return
+  let goal=flying(),live=[...homeTowns.values()].filter(t=>t.gl),rest=live.filter(t=>!meets(t,cam)&&!(goal&&meets(t,goal))).sort((a,b)=>b.used-a.used)
+  for(let t of rest.slice(Math.max(1,6-live.length+rest.length))){gl.deleteBuffer(t.gl.points);t.gl=null;t.kits=[];t.stamp=-1;homeSeq++}
  }
  function till(){
   tilling=0;if(!working||!overview)return
@@ -439,8 +551,8 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
   try{
    while(performance.now()-began<room){
     if(!homeJob){
-     let t=homePlaces().find(t=>(!t.gl||t.gl.stamp!==t.due)&&settled(t)&&(meets(t,cam)||goal&&goal[2]>=38&&meets(t,goal)));if(!t)return
-     homeJob={town:t,gen:pack(t)}
+     let t=stock().find(t=>(!t.gl||t.gl.stamp!==t.due)&&settled(t)&&(meets(t,cam)||goal&&goal[2]>=38&&meets(t,goal)));if(!t)return
+     homeJob={town:t,gen:t.make?t.make(t):pack(t)}
     }
     if(homeJob.gen.next().done){homeJob.town.used=performance.now();homeJob=null;dirty=true;trim();if(!moving())frame()||draw()}
    }
@@ -455,12 +567,12 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
  }
  function homesDue(){
   let need=!!flying(),names=''
-  for(let t of homePlaces()){if(!meets(t,cam))continue;if(!t.gl||t.gl.stamp!==t.due)need=true;if(t.gl)names+=t.k}
+  for(let t of stock()){if(!meets(t,cam))continue;if(!t.gl||t.gl.stamp!==t.due)need=true;if(t.gl)names+=t.k}
   if(need&&!tilling)tilling=requestAnimationFrame(till)
   return names
  }
  function homesOnTop(zone){
-  let [x,y,s]=cam,now=performance.now(),towns=homePlaces().filter(t=>t.gl&&meets(t,cam))
+  let [x,y,s]=cam,now=performance.now(),towns=stock().filter(t=>t.gl&&meets(t,cam))
   for(let t of towns)t.used=now
   if(!towns.length)return
   let dpr=view.width/W,list=['p','tint','push','aux']
@@ -468,6 +580,7 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
   for(let n of list)gl.enableVertexAttribArray(vat[n])
   gl.uniform2f(vat.shift,-x,-y);gl.uniform4f(vat.pose,cosine,slope,tco,tsi);gl.uniform4f(vat.face,eye,datum/1000,tall,stand);gl.uniform4f(vat.zone,...zone);gl.uniform1f(vat.scale,s)
   gl.uniform2f(vat.hair,1/dpr/s,Math.min(1,.00029*s*dpr))
+  let high=1-sat(stand*2.2);gl.uniform2f(vat.pull,eye*(.0006+.0008*high)+.004*Math.max(high,1-sat((s-120)/360)),Math.max(eye*.00018,.0001+.0006*high))
   for(let t of towns){
    gl.bindBuffer(gl.ARRAY_BUFFER,t.gl.points)
    gl.vertexAttribPointer(vat.p,4,gl.FLOAT,false,LAY,0);gl.vertexAttribPointer(vat.tint,4,gl.UNSIGNED_BYTE,true,LAY,16)
@@ -485,10 +598,11 @@ gl_Position=seen(d,(p.z-face.y)*face.z+p.w*face.w,.004+lay*.0007+face.x*.0012);}
    if(!t){for(let q of tiles.values())q.stale=true;return draw()}
    let e=t.e,k=U/2**(e-9),l=(t.x+n%t.w)*k-U*ox,u=(t.y+(n/t.w|0))*k-U*oy
    for(let q of tiles.values())if(q.lack&&q.lack.some(v=>v[0]===e&&v[1]===n))q.stale=true
-   if(e===20)for(let h of homeTowns.values())if(h.box[0]<l+k&&h.box[2]>l&&h.box[1]<u+k&&h.box[3]>u)h.due++
+   if(e===20)for(let h of [...homeTowns.values(),...works()])if(h.box[0]<l+k&&h.box[2]>l&&h.box[1]<u+k&&h.box[3]>u)h.due++
    if(!moving())draw()
   },
   wake(){if(working&&!moving())draw()},
+  relevel(boxes){for(let q of tiles.values())if(boxes.some(b=>q.left<b[2]&&q.left+q.side>b[0]&&q.top<b[3]&&q.top+q.side>b[1])){q.stale=true;q.art=0}dirty=true},
   homes(){return working},
   get busy(){return !overview||!!job||!!homeJob||wish.length>0||haul.busy.size>0||haul.list.length>0},get info(){return {working,tiles,shown,job,wish,homeJob,smooth,haul}}}
 })()

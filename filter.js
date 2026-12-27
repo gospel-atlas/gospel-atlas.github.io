@@ -107,7 +107,7 @@ function gospelChanged(){
 }
 function refreshStep(){
  if(chosen||selected||!$('#gbox'))return
- $('#gbox').innerHTML=gospelBlock(i);if($('#trip'))$('#trip').textContent=model()
+ $('#gbox').innerHTML=gospelBlock(i);if($('#trip')){let t=model();$('#trip').textContent=t;legLine(t)}
  $('#prev').disabled=hopTo(-1)<0;$('#next').disabled=hopTo(1)<0
  if($('#backOne')){$('#backOne').disabled=hopTo(-1)<0;$('#forwardOne').disabled=hopTo(1)<0}
 }
@@ -181,3 +181,39 @@ function showKept(){
  target=[(l+r)/2,(t+b)/2,Math.max(floor(),Math.min(120,roomX()/((r-l)*1.25+3),roomY()/((b-t)*1.25+3)))]
  $('#view').value='Site';animate()
 }
+
+let stepOnly=true
+const spanOf=r=>{let m=r.replace(/^Matt /,'Matthew ').match(/^(.+?) (\d+):(\d+)(?:-(?:(\d+):)?(\d+))?/);return m&&[m[1],m[2]*1000+ +m[3],(m[4]||m[2])*1000+ +(m[5]||m[3])]}
+const sameText=(a,b)=>{let x=spanOf(a),y=spanOf(b);return !!x&&!!y&&x[0]===y[0]&&x[1]<=y[2]&&y[1]<=x[2]}
+const inPassing={'Luke 23:26-49':['gabbatha'],'Luke 4:16-30':['Capernaum','Sidon','zarephath'],'Luke 4:31-41':['Nazareth'],'John 4:43-54':['Jerusalem'],'Luke 24:13-35':['Nazareth'],'John 21:1-19':['Cana']}
+const alsoHere={'John 20:1-18':['gardentomb'],'John 18:28-40':['gabbatha']}
+const courts=['JRS-PLATFORM','JRS-SANCTUARY'],sceneWorks={Temple:courts,'Mark 13:1-13':courts,'Luke 1:5-25':courts,'John 2:13-22':['JRS-STOA'],'Mark 11:12-19':['JRS-STOA'],'Mark 11:20-33':['JRS-STOA'],'John 9:1-12':['JRS-SILOAM'],'Luke 4:31-41':['CAP-HOUSE']}
+const sceneRecords={Temple:[1,18],Nazareth:[3],Capernaum:[2],'Matthew 3:13-17':[13],'Luke 4:16-30':[4],'John 12:1-8':[11],'Mark 13:1-13':[1],'Mark 14:12-26':[9],'John 18:28-40':[5,12,14,0],'Luke 23:26-49':[8,16]}
+const scenes=[]
+function scene(n){
+ if(scenes[n])return scenes[n]
+ let e=events[n],[,k,,ref]=e,off=inPassing[ref]||[],pick=t=>[...(e.site?[]:t[k]||[]),...(t[ref]||[])]
+ let pins=new Set([k,...keys.filter(q=>gps[q][2].some(r=>sameText(r,ref)))].filter(q=>!off.includes(q)));if(cityKeys.includes(k))pins.add('Jerusalem')
+ let near=new Set([...sites.filter(s=>!s.far&&s.r.some(r=>parallels[n].some(q=>sameText(r,q)))).map(s=>s.id),...(alsoHere[ref]||[])].filter(id=>!off.includes(id)))
+ return scenes[n]={pins,sites:near,works:new Set(pick(sceneWorks)),records:[...new Set(pick(sceneRecords))]}
+}
+const onJourney=()=>!chosen&&!selected&&!quietStep
+const narrowed=()=>stepOnly&&onJourney()&&!only&&!libOn&&!picked.stages.size&&picked.kinds.size>3&&picked.conf.size>4&&!picked.tiers.size
+const legStart=()=>route.length&&events[i].old?events[stepOf(events[i].old-1)][1]:null
+const pinShown=k=>narrowed()?scene(i).pins.has(k)||k===legStart():keep(cards[k])
+const siteShown=s=>narrowed()?scene(i).sites.has(s.id):keep(s)
+const workShown=o=>!narrowed()||scene(i).works.has(o.id)
+const ringShown=(...ids)=>!narrowed()||ids.some(id=>scene(i).sites.has(id))
+let viewState=''
+function syncView(){
+ let now=(onJourney()?1:0)+(narrowed()?2:0);if(now===viewState)return
+ viewState=now;document.body.classList.toggle('onstep',!!(now&1));document.body.classList.toggle('stepview',now>1)
+ for(let b of document.querySelectorAll('.stepAll')){b.textContent=now>1?'Show everything':'Only this step';b.title=now>1?'Show every place, label and layer':'Show only what belongs to this step'}
+}
+function toggleStepView(){
+ if(stepOnly&&!narrowed()){if(only)$('#wonder').click();let g=picked.gospels;picked.gospels=new Set;clearFilter();picked.gospels=g;syncGospel();syncFilter()}
+ else stepOnly=!stepOnly
+ draw();say(narrowed()?'Only this step is shown':'Every place is shown')
+}
+const legKnown=t=>route.length>0||/^(≈|Boat|Uphill)/.test(t)
+function legLine(t){let el=$('#leg');if(el)el.hidden=!legKnown(t)}

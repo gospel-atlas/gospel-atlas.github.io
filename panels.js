@@ -23,6 +23,7 @@ syncFilter()
 function syncLayers(){
  let on={sites:showSites,land:showLand,homes:showInfill,wonders:only}
  for(let b of document.querySelectorAll('[data-layer]'))b.setAttribute('aria-pressed',on[b.dataset.layer])
+ $('#wonder').textContent='✦ Wonders · '+(only?'On':'Off')
  layerState();document.getElementById('lsites')?.setAttribute('aria-checked',showSites);document.getElementById('lland')?.setAttribute('aria-checked',showLand)
 }
 new MutationObserver(syncLayers).observe($('#infill'),{childList:true,attributes:true});new MutationObserver(syncLayers).observe($('#wonder'),{attributes:true})
@@ -510,9 +511,11 @@ function primOnMap(){let ids=new Set(pfKept().flatMap(d=>d.pl));libOnMap([...ids
 {let original=source;source=function(j){original(j);let id=recCard[j];if(id)$('section hr')?.insertAdjacentHTML('beforebegin','<p><button onclick="'+(j===21?'primIndex({th:\'coins\'})':'primOpen(\''+id+'\')')+'">'+(j===21?'Open the coin cards':'Open the full card')+'</button></p>')}}
 {let original=go;go=function(n,auto){
  original(n,auto);let at=[...document.querySelectorAll('aside button')].find(b=>b.getAttribute('onclick')==='library()'),refs=parallels[i]
- if(!at||!refs||chosen||selected)return
+ let box=$('#stepSources'),count=()=>{if(!box)return;let n=box.querySelectorAll('.entry').length;box.hidden=!n;box.firstElementChild.textContent='Sources for this scene · '+n}
+ if(!at||!refs||chosen||selected)return count()
  let seen=new Set([...document.querySelectorAll('aside .entry')].map(b=>(b.getAttribute('onclick')||'').match(/^source\((\d+)\)/)?.[1]).filter(Boolean).map(j=>recCard[j]).filter(Boolean)),fit=prim.filter(p=>p.r.some(r=>refs.includes(r))&&!seen.has(p.id)).slice(0,4)
  if(fit.length)at.insertAdjacentHTML('beforebegin',fit.map(p=>'<button class="entry prow t'+p.e[0]+'" onclick="primOpen(\''+p.id+'\')">'+p.n+'<span>'+primKinds[p.k]+' · '+p.d+' · '+tierOf(p).name+'</span></button>').join(''))
+ count()
 }}
 
 const ink=(d,o='')=>'<path d="'+d+'" '+o+'/>'

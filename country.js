@@ -251,13 +251,13 @@ function regions(xy,s){
  let fade=1-sat((s-60)/90)
  let glow=(lat,lon,km,color,a)=>{let P=project(lat,lon),[x,y]=xy(P),r=km*s,far=farness(P);if(far>2.3||far<.5||free()&&(x<-W*.7||x>W*1.7||y<-H*.7||y>H*1.7))return;if(free()){c.save();c.transform(...laid(P,0,s));x=y=0}else if(x+r<0||y+r<0||x-r>W||y-r>H)return;let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+color+','+a+')');g.addColorStop(.55,'rgba('+color+','+a*.62+')');g.addColorStop(1,'rgba('+color+',0)');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);if(free())c.restore()}
  c.save();c.globalAlpha=fade
- if(s<9)glow(30.1,32.2,165,'214,160,60',.5*(1-sat((s-2.5)/6.5)))
- for(let [a,b] of [[31.92,35.41],[31.79,35.39],[31.66,35.36],[31.53,35.33]])glow(a,b,10.5,'205,120,40',.24)
+ if(s<9&&ringShown('egypt'))glow(30.1,32.2,165,'214,160,60',.5*(1-sat((s-2.5)/6.5)))
+ if(ringShown('wilderness'))for(let [a,b] of [[31.92,35.41],[31.79,35.39],[31.66,35.36],[31.53,35.33]])glow(a,b,10.5,'205,120,40',.24)
  c.beginPath();c.lineTo(...xy(project(32.62,35.57)));for(let line of flat.river)for(let p of line)if(p[1]>latY(32.62))c.lineTo(...xy(p));for(let [a,b] of [[31.74,35.58],[31.6,35.59],[31.4,35.57],[31.3,35.57],[31.3,36.4],[32.62,36.4]])c.lineTo(...xy(project(a,b)));c.closePath();c.clip()
- for(let [a,b] of [[32.4,35.68],[32.24,35.71],[32.08,35.71],[31.92,35.73],[31.76,35.73],[31.6,35.7]])glow(a,b,13,'40,130,120',.3)
+ if(ringShown('perea'))for(let [a,b] of [[32.4,35.68],[32.24,35.71],[32.08,35.71],[31.92,35.73],[31.76,35.73],[31.6,35.7]])glow(a,b,13,'40,130,120',.3)
  c.restore()
  let ring=(id,rx,ry,way)=>{let o=siteAt(id),[x,y]=xy(o.centre);c.save();c.globalAlpha=fade;c.beginPath();if(free())for(let n=0;n<48;n++){let a=n*Math.PI/24,u=Math.max(rx,7/s)*Math.cos(a),v=Math.max(ry,7/s)*Math.sin(a);c.lineTo(...xy([o.centre[0]+u*Math.cos(way)-v*Math.sin(way),o.centre[1]+u*Math.sin(way)+v*Math.cos(way)]))}else c.ellipse(x,y,Math.max(rx*s,7),Math.max(ry*s,7),way,0,7);c.closePath();c.fillStyle='#fbe2a326';c.globalAlpha=fade*(1-sat((s-20)/50));c.fill();c.globalAlpha=fade;c.setLineDash([7,5]);c.lineWidth=2;c.strokeStyle='#fff2cfe6';c.stroke();c.restore()}
- if(s>4)ring('tabor',1.15,1.05,0);ring('hermon',7.5,14,.62)
+ if(s>4&&ringShown('tabor'))ring('tabor',1.15,1.05,0);if(ringShown('hermon'))ring('hermon',7.5,14,.62)
 }
 
 function trace(xy,line,room=.12){

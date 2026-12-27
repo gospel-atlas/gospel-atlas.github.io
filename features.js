@@ -22,6 +22,7 @@ async function loadMap(){
  texture.onload=()=>{let go=()=>{groundTiles.clear();ground.refresh();draw()};texture.decode?texture.decode().then(go,go):go()}
  try{
  let response=await fetch('references.geojson');references=(await response.json()).features.map(register)
+ levelGround(references)
  ready=true;later(()=>(contexts.length||showInfill?Promise.resolve():toggleContext()).then(homesIn,homesIn))
  if(chosen==='Jerusalem'&&!selected&&events[i].old===29&&!touched){city('Jerusalem');cancelAnimationFrame(frame);cam=target}
  draw()
@@ -126,18 +127,18 @@ function encroaches(x,y){
  }
  return false
 }
-function drawFoot(o,xy,s){
+function drawFoot(o,xy,s,flat){
  let p=o.properties,k=p.kind,inferred=p.geometry_status==='synthetic',u=s/1000
  let outline=new Path2D()
  for(let v of o.points)outline.lineTo(...xy(v));outline.closePath()
  let [x,y]=xy(o.centre),[left,top,right,bottom]=o.box,w=(right-left)*s,h=(bottom-top)*s
  let basalt=p.place==='Capernaum'&&inferred,water=k==='pool',ground=['precinct','site','arena','ruin','theater'].includes(k)
- if(!ground&&!water&&!slope){c.save();let offset=Math.min(18,p.height_est_m||4)*u;c.translate(offset*.52,offset*.72);c.fillStyle='#2c1d10a6';c.fill(outline);c.restore()}
+ if(!ground&&!water&&!slope&&!flat){c.save();let offset=Math.min(18,p.height_est_m||4)*u;c.translate(offset*.52,offset*.72);c.fillStyle='#2c1d10a6';c.fill(outline);c.restore()}
  let seed=[...o.id].reduce((v,ch)=>v*17+ch.charCodeAt(0)|0,0),r=rng(seed,17)
  c.fillStyle=water?'#497f7b':k==='stall'?['#b9633a','#994630','#dbaa58','#decc9d'][Math.floor(r()*4)]:k==='precinct'?'#dfceaa':k==='site'?'#bf9d6c83':k==='sanctuary'?'#fff2cb':basalt?basalts[Math.floor(r()*5)]:inferred?['#c0aa87','#baa07c','#dcc9a5','#af9071','#e1cda8'][Math.floor(r()*5)]:'#e7d1a5'
  c.fill(outline);c.save();c.clip(outline)
  if(w>10&&h>8){
- c.transform(...laid(o.centre,p.height_est_m||0,s))
+ if(flat)c.translate(...xy(o.centre));else c.transform(...laid(o.centre,p.height_est_m||0,s))
  if(inferred||k==='house'||k==='hall')c.rotate((p.axis_true_deg-90)*rad)
  c.strokeStyle='#563a22a8';c.lineWidth=Math.max(.6,u*.52);c.translate(.7*u,.7*u);c.strokeStyle='#73543555'
  if(water||k==='theater'||k==='arena'){
@@ -160,11 +161,43 @@ function drawFoot(o,xy,s){
  if(w>24){for(let j=0;j<11;j++){c.fillStyle=j%2?'#fffada20':'#6a451323';c.fillRect((r()-.5)*w,(r()-.5)*h,w*.12,h*.07)}}
  }}
  c.restore()
- c.strokeStyle=selected===o?'#ffcf63':inferred?'#735b40':p.geometry_status==='mapped'?'#124e4b':'#914620'
- c.lineWidth=selected===o?3:inferred?Math.min(1,u*.29):1.6
+ c.strokeStyle=selected===o&&!flat?'#ffcf63':inferred?'#735b40':p.geometry_status==='mapped'?'#124e4b':'#914620'
+ c.lineWidth=selected===o&&!flat?3:inferred?Math.min(1,u*.29):1.6
  if(!inferred&&p.geometry_status==='estimated')c.setLineDash([5,3])
  c.stroke(outline);c.setLineDash([])
  if(w>15&&h>12&&!water){c.save();c.clip(outline);c.translate(-u*.36,-u*.36);c.strokeStyle='#fff6c698';c.lineWidth=Math.min(4,u*.55);c.stroke(outline);c.restore()}
+}
+function flatWorks(xy,s){
+ if(s<60)return
+ let near=around(cam[0],cam[1],W/2/s+.03,H/2/s+.03)
+ c.save();c.lineJoin='round'
+ let dark=new Path2D(),rim=new Path2D(),add=(p,q)=>{let area=0;q.forEach(([x,y],i)=>{let [a,b]=q[(i+1)%q.length];area+=x*b-a*y});if(area<0)q=q.slice().reverse();q.forEach((v,i)=>i?p.lineTo(...v):p.moveTo(...v));p.closePath()}
+ for(let o of near){
+  let h=o.properties.height_est_m;if(!h||padAt(...o.centre))continue
+  let q=o.points.slice(0,-1).map(xy),d=Math.min(18,h)*s/1000,to=([x,y])=>[x+d*.62,y+d*.86],far=q.map(to)
+  add(dark,far);add(rim,q);q.forEach((a,i)=>{let b=q[(i+1)%q.length];add(dark,[a,b,to(b),to(a)])})
+ }
+ if(showSites)for(let [line,solid] of jer.wall)if(solid)line.slice(1).forEach((b,i)=>{let a=xy(line[i]),e=xy(b),k=9*s/1000,to=([x,y])=>[x+k*.62,y+k*.86];add(dark,[a,e,to(e),to(a)])})
+ c.globalAlpha=sat((s-60)/60)
+ c.fillStyle='#2c1d1078';c.fill(dark);c.fillStyle='#2c1d1055';c.fill(rim);c.strokeStyle='#2c1d1038';c.lineWidth=1.6*s/1000;c.stroke(rim)
+ for(let o of near)if(o.properties.geometry_status!=='synthetic'&&!o.properties.height_est_m&&!levels[o.id]?.[1])drawFoot(o,xy,s,true)
+ c.restore()
+ if(showSites)wallCourse(xy,s)
+}
+function wallCourse(xy,s){
+ if(s<110)return
+ let [X,Y]=jer.ring[0],a=sat((s-110)/90),m=s/1000,put=line=>{c.beginPath();for(let p of line)c.lineTo(...xy(p))};if(Math.abs(X-cam[0])>W/s+1.4||Math.abs(Y-cam[1])>H/s+1.6)return
+ let dashes=(line,on,off,wide,dark,light)=>{put(line);c.setLineDash([on,off]);c.strokeStyle=dark;c.lineWidth=wide*1.6;c.stroke();c.strokeStyle=light;c.lineWidth=wide;c.stroke();c.setLineDash([])}
+ c.save();c.lineJoin='round';c.globalAlpha=a
+ for(let [line,solid] of jer.wall)if(!solid)dashes(line,Math.max(8,m*17),Math.max(5,m*9),Math.max(1.6,m*3.8),'#5d4526','#ead4a2')
+ dashes(jer.second,Math.max(4,m*7),Math.max(5,m*9),Math.max(1.4,m*2.8),'#5a2410','#f3b98b')
+ if(s>=240){c.globalAlpha=a*sat((s-240)/90);put(jer.hasmonean);c.closePath();c.fillStyle='#8a3b1e24';c.fill();c.setLineDash([5,4]);c.strokeStyle='#ffe0b8';c.lineWidth=1.6;c.stroke();c.setLineDash([])}
+ c.restore()
+}
+function glow(o){
+ if(!o?.points||!visible.includes(o))return
+ let h=o.properties.height_est_m||0,q=o.points,up=h?q.map(v=>roofSpot(o,v)):q.flatMap((v,n)=>{if(!n)return [];let a=q[n-1],k=Math.max(1,Math.ceil(len(a,v)/.012));return Array.from({length:k},(_,i)=>viewPoint([a[0]+(v[0]-a[0])*(i+1)/k,a[1]+(v[1]-a[1])*(i+1)/k]))})
+ c.save();c.lineJoin='round';c.beginPath();for(let v of up)c.lineTo(...v);c.closePath();c.fillStyle='#ffcf6340';c.fill();c.strokeStyle='#5a2410';c.lineWidth=5;c.stroke();c.strokeStyle='#ffcf63';c.lineWidth=3;c.stroke();c.restore()
 }
 function buildWorld(xy,s){
  visible=[]
@@ -174,6 +207,7 @@ function buildWorld(xy,s){
  if(showInfill&&selected?.properties?.geometry_status==='synthetic')visible.push(selected)
  visible.sort((a,b)=>Number(wide(b))-Number(wide(a))||deep(b)-deep(a))
  if(showInfill&&contexts.length&&!ground.homes())homePlate.show()
+ if(free())return glow(selected)
  for(let f of visible){
  let height=f.properties.height_est_m||0,near=s/farness(f.centre)
  if(height&&slope&&!wide(f)){let off=Math.min(18,height)/1000;c.beginPath();for(let [a,b] of f.points)c.lineTo(...viewPoint([a+off*.7,b+off*.9]));c.fillStyle='#2c1d1080';c.fill()}
@@ -186,8 +220,8 @@ function drawTargets(xy,s){
  marks=[]
  if(s<85)return
  for(let o of visible){
- if(o.properties.geometry_status==='synthetic'&&o!==selected)continue
- let [x,y]=viewPoint(o.centre,o.properties.height_est_m||0),known=o.properties.geometry_status==='mapped'
+ if(o!==selected&&(o.properties.geometry_status==='synthetic'||!workShown(o)))continue
+ let [x,y]=roofSpot(o),known=o.properties.geometry_status==='mapped'
  if(x<0||y<0||x>W||y>H||o!==selected&&lost(o.centre,o.properties.height_est_m||0))continue
  if((compact.matches||W<=900)&&o!==selected&&hits.some(([,l,r,cy])=>x>=l-6&&x<=r+6&&Math.abs(y-cy)<19))continue
  let color=known?'#135450':'#93451e'
@@ -210,6 +244,9 @@ function safeclick(o,e){return marks.some(([a,b,d,f,it])=>o===it&&e.offsetX>=a&&
 function pick(e){
  let x=e.offsetX,y=e.offsetY
  for(let n=marks.length-1;n>=0;n--){let [l,t,r,b,o]=marks[n];if(x>=l&&x<=r&&y>=t&&y<=b)return o}
+ if(free())for(let o of visible)if(o.properties.height_est_m>=4&&o.points.length<9){
+ let up=o.points.map(v=>roofSpot(o,v)),low=o.points.map(v=>viewPoint(v));if(inPoly(x,y,up)||up.some((p,n)=>n&&inPoly(x,y,[up[n-1],p,low[n],low[n-1]])))return o
+ }
  ;[x,y]=worldPoint(x,y)
  let under=o=>{let [l,t,r,b]=o.box;return x>=l&&x<=r&&y>=t&&y<=b&&inPoly(x,y,o.points)},wide=o=>['site','precinct'].includes(o.properties.kind)
  for(let j=visible.length-1;j>=0;j--)if(!wide(visible[j])&&under(visible[j]))return visible[j]
@@ -266,4 +303,4 @@ function saveFeature(){
  if(inApp)return copyText($('#export'),text)
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/geo+json'}));a.download=selected.id+'.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-function mapGuide(){return '<p>The reconstruction focuses on the lifetime of Jesus. Use 3D / 2D to tilt the terrain or look straight down. '+(compact.matches?'Slide two fingers up or down to change the tilt, and twist them to turn the map.':'Drag with the right mouse button, or hold Ctrl and drag, to turn and tilt the map.')+' From far off, heights are drawn up to two and a half times as tall so that they show. The closest view spans about '+(compact.matches?(W/closest()).toFixed(1):1)+' km east to west. The land follows modern elevation data, one height about every 32 m from the coast to the hills across the Jordan and every 65 m beyond. The Dead Sea is drawn at 396 m below sea level, higher than today. One study puts it between about 390 and 415 m below in those centuries. Ancient slopes, water levels and coastlines remain approximate. Building heights and roof forms are illustrative. Use Buildings to find a named structure, then select its polygon for the ID, coordinates and evidence. The terrain and buildings stay in one map at every scale.</p><p>Solid teal marks show present-day mapped extents. Copper diamonds mark known structures with estimated outlines. Inferred homes are optional examples with no documented counterpart. Local lanes follow gaps between illustrative homes. Colonnades, fields, terraces, groves, flocks, wells, boats, tombs, quarries and roof details are illustrative.</p><p><b>Gospel sites.</b> A full circle is verified, a ring with a dot is traditional, a wave is approximate and a question mark is disputed. A dashed label with a question mark has no known place, so it hangs beside the town or region that the text names. Every one opens a card with its scripture, coordinates, first-century look, remains and sources. Coordinates are copied from the source named on the card. Every card also says whether a place is named in the Gospels, comes from later tradition, comes from a text outside the Bible, or is historical context only. Filter shows one life stage or one kind at a time.</p><p><b>Jerusalem around AD 30.</b> Solid First Wall stretches mark where remains were excavated. Dashed stretches follow Josephus. The Second Wall is disputed. The Third Wall is left out because Agrippa I began it in AD 41 to 44, and so are the Ottoman walls of today. Wall and valley lines are schematic and must not be measured from.</p><p><b>Roads.</b> Dashed roads and paths are approximate. They join named places along the gentlest slopes of the modern terrain. On the four named roads, long dashes mark stretches that run within 2 km of a Roman-period road in the Barrington Atlas, and dots mark likely connections. Only the Adummim stretch of the Jericho road follows a mapped line. Comparison data © <a href="https://awmc.unc.edu/" target=_blank>Ancient World Mapping Center</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target=_blank>ODbL 1.0</a>.</p><p>Each timeline step is a scene. Dates and dashed routes are estimates. Geographic pins adapt <a href="https://www.openbible.info/geo/data/merged.txt" target=_blank>OpenBible.info</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target=_blank>CC BY 4.0</a>) and editorial location estimates. Points in Egypt and some others come from <a href="https://pleiades.stoa.org/" target=_blank>Pleiades</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target=_blank>CC BY 3.0</a>). The Egypt background uses Natural Earth, which is in the public domain. The location of a miracle cannot be established by archaeology alone. Scripture from holy-bible 1.3.0 · <a href="bible-license.txt" target=_blank>Credits</a>.</p>'+credit()+downloads()}
+function mapGuide(){return '<p>The reconstruction focuses on the lifetime of Jesus. Use 3D / 2D to tilt the terrain or look straight down. '+(compact.matches?'Slide two fingers up or down to change the tilt, and twist them to turn the map.':'Drag with the right mouse button, or hold Ctrl and drag, to turn and tilt the map.')+' From far off, heights are drawn up to two and a half times as tall so that they show. The closest view spans about '+(compact.matches?(W/closest()).toFixed(1):1)+' km east to west. The land follows modern elevation data, one height about every 32 m from the coast to the hills across the Jordan and every 65 m beyond. The Dead Sea is drawn at 396 m below sea level, higher than today. One study puts it between about 390 and 415 m below in those centuries. Ancient slopes, water levels and coastlines remain approximate. Building heights and roof forms are illustrative. Every building stands in the slope, with a level roof and walls that run down into the ground. The Temple court is drawn level on its retaining walls. Use Buildings to find a named structure, then select its polygon for the ID, coordinates and evidence. The terrain and buildings stay in one map at every scale.</p><p>Solid teal marks show present-day mapped extents. Copper diamonds mark known structures with estimated outlines. Inferred homes are optional examples with no documented counterpart. Local lanes follow gaps between illustrative homes. Colonnades, fields, terraces, groves, flocks, wells, boats, tombs, quarries and roof details are illustrative.</p><p><b>Gospel sites.</b> A full circle is verified, a ring with a dot is traditional, a wave is approximate and a question mark is disputed. A dashed label with a question mark has no known place, so it hangs beside the town or region that the text names. Every one opens a card with its scripture, coordinates, first-century look, remains and sources. Coordinates are copied from the source named on the card. Every card also says whether a place is named in the Gospels, comes from later tradition, comes from a text outside the Bible, or is historical context only. Filter shows one life stage or one kind at a time.</p><p><b>Jerusalem around AD 30.</b> Solid First Wall stretches mark where remains were excavated. Dashed stretches follow Josephus. The Second Wall is disputed. The Third Wall is left out because Agrippa I began it in AD 41 to 44, and so are the Ottoman walls of today. Wall and valley lines are schematic and must not be measured from.</p><p><b>Roads.</b> Dashed roads and paths are approximate. They join named places along the gentlest slopes of the modern terrain. On the four named roads, long dashes mark stretches that run within 2 km of a Roman-period road in the Barrington Atlas, and dots mark likely connections. Only the Adummim stretch of the Jericho road follows a mapped line. Comparison data © <a href="https://awmc.unc.edu/" target=_blank>Ancient World Mapping Center</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target=_blank>ODbL 1.0</a>.</p><p>Each timeline step is a scene. While you follow the journey, the map shows only the places, the way and the buildings of that passage. Show everything brings the rest back, and Only this step hides it again. Dates and dashed routes are estimates. Geographic pins adapt <a href="https://www.openbible.info/geo/data/merged.txt" target=_blank>OpenBible.info</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target=_blank>CC BY 4.0</a>) and editorial location estimates. Points in Egypt and some others come from <a href="https://pleiades.stoa.org/" target=_blank>Pleiades</a> (<a href="https://creativecommons.org/licenses/by/3.0/" target=_blank>CC BY 3.0</a>). The Egypt background uses Natural Earth, which is in the public domain. The location of a miracle cannot be established by archaeology alone. Scripture from holy-bible 1.3.0 · <a href="bible-license.txt" target=_blank>Credits</a>.</p>'+credit()+downloads()}

@@ -90,8 +90,27 @@ function lookWide(a,u,v){
  return (a[p]*(1-x)+a[p+1]*x)*(1-y)+(a[p+576]*(1-x)+a[p+577]*x)*y
 }
 const free=()=>ground.ready()
+const levels={'JRS-PLATFORM':[743,true],'JRS-SILOAM':[644.5],'JRS-BETHESDA':[745.2],'JRS-STRUTHION':[757],'QUM-CISTERN':[-331],'CAE-TRACK':[6.8]},pads=[]
+function levelGround(list){
+ pads.length=0
+ for(let o of list){let l=levels[o.id];if(l)pads.push({o,box:o.box,points:o.points,level:l[0],court:!!l[1]})}
+ ground.relevel(pads.map(p=>p.box))
+}
+function padAt(x,y){for(let p of pads){let b=p.box;if(x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]&&inPoly(x,y,p.points))return p}}
+const BANK=.035
+function graded(p,x,y,h){
+ let b=p.box,m=p.court?0:BANK;if(!(x>b[0]-m&&x<b[2]+m&&y>b[1]-m&&y<b[3]+m))return h
+ if(inPoly(x,y,p.points))return p.level
+ if(p.court)return h
+ let d=m;for(let i=1;i<p.points.length;i++){let [a,c]=p.points[i-1],[u,v]=p.points[i],w=u-a,z=v-c,t=sat(((x-a)*w+(y-c)*z)/(w*w+z*z||1));d=Math.min(d,Math.hypot(x-a-w*t,y-c-z*t))}
+ let k=d/m;k=k*k*(3-2*k);return p.level+(h-p.level)*k
+}
 function elev(x,y){
  if(!free())return plainElev(x,y)
+ if(!overview)return 0
+ let h=bare(x,y);for(let p of pads)h=graded(p,x,y,h);return h
+}
+function bare(x,y){
  if(!overview)return 0
  let u=x/U+ox,v=y/U+oy
  return look(steps[20],u,v)??look(steps[19],u,v)??look(steps[17],u,v)??lookWide(overview,u,v)
@@ -141,9 +160,9 @@ function from(at,job){
  let kept=[cam,slope,cosine,datum,tco,tsi,eye,lens,tall,stand];cam=at;stance()
  try{return job()}finally{[cam,slope,cosine,datum,tco,tsi,eye,lens,tall,stand]=kept}
 }
-function viewPoint([a,b],height=0){
+function viewPoint([a,b],height=0,base){
  if(!free())return plainView(a,b,height)
- let dx=a-cam[0],dy=b-cam[1],g=dx*tsi-dy*tco,h=tall?((elev(a,b)-datum)*tall+height*stand)/1000:0,k=cam[2]*eye/Math.max(eye*.06,eye+g*slope-h*cosine)
+ let dx=a-cam[0],dy=b-cam[1],g=dx*tsi-dy*tco,h=tall?(((base??elev(a,b))-datum)*tall+height*stand)/1000:0,k=cam[2]*eye/Math.max(eye*.06,eye+g*slope-h*cosine)
  return [W/2+(dx*tco+dy*tsi)*k,H/2-(g*cosine+h*slope)*k]
 }
 const farness=([a,b])=>free()?1+((a-cam[0])*tsi-(b-cam[1])*tco)*slope/eye:1
